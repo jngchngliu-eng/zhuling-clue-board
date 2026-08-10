@@ -1,0 +1,2562 @@
+<!doctype html>
+<html lang="zh-CN" style="--board-bg: #ffffff; --accent: #b96549;"><head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>线索演绎板</title>
+  <link rel="stylesheet" href="cloud.css" data-cloud-resource>
+  <style>
+    :root {
+      --paper: #f2f0e9;
+      --paper-deep: #e9e6dc;
+      --ink: #252520;
+      --muted: #7b786f;
+      --line: #d8d4c9;
+      --panel: rgba(250, 249, 245, .96);
+      --accent: #b96549;
+      --accent-soft: #e6c3b7;
+      --shadow: 0 18px 55px rgba(39, 36, 30, .10);
+      --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --serif: "Songti SC", "Noto Serif CJK SC", "STSong", serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .hidden { display: none !important; }
+
+    .app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+    .topbar {
+      height: 62px; flex: 0 0 62px; display: flex; align-items: center;
+      gap: 18px; padding: 0 20px; background: rgba(250,249,245,.94);
+      border-bottom: 1px solid var(--line); backdrop-filter: blur(16px); z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 230px; }
+    .brand-mark {
+      width: 29px; height: 29px; border: 1px solid var(--ink); border-radius: 50%;
+      display: grid; place-items: center; position: relative;
+    }
+    .brand-mark::before, .brand-mark::after {
+      content: ""; position: absolute; background: var(--ink);
+    }
+    .brand-mark::before { width: 13px; height: 1px; transform: rotate(35deg); }
+    .brand-mark::after { width: 5px; height: 5px; border-radius: 50%; }
+    .brand-copy { display: flex; flex-direction: column; gap: 1px; }
+    .brand-title { font-size: 14px; font-weight: 650; letter-spacing: .08em; }
+    .brand-sub { color: var(--muted); font-size: 10px; letter-spacing: .12em; }
+    .mode-switch {
+      display: flex; background: #e9e6dc; border-radius: 9px; padding: 3px; gap: 2px;
+    }
+    .mode-switch button {
+      border: 0; background: transparent; padding: 7px 15px; border-radius: 7px;
+      font-size: 12px; color: var(--muted);
+    }
+    .mode-switch button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(30,30,25,.08); }
+    .top-spacer { flex: 1; }
+    .save-state { color: var(--muted); font-size: 11px; min-width: 75px; text-align: right; }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .ghost-btn, .solid-btn, .soft-btn, .icon-btn {
+      border-radius: 8px; border: 1px solid var(--line); background: transparent;
+      padding: 8px 12px; transition: .16s ease;
+    }
+    .ghost-btn:hover, .icon-btn:hover { background: #eeece5; }
+    .solid-btn { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .solid-btn:hover { opacity: .84; }
+    .soft-btn { background: #eeeae1; border-color: transparent; }
+    .soft-btn:hover { background: #e4dfd4; }
+    button:disabled { opacity: .34; cursor: not-allowed; pointer-events: none; }
+    .icon-btn { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }
+    .danger { color: #9d4339 !important; }
+
+    .editor-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 72px 285px minmax(420px, 1fr) 310px; }
+    .nav-rail {
+      background: #1e1f1b; padding: 16px 10px; display: flex; flex-direction: column;
+      gap: 8px; border-right: 1px solid #30312b;
+    }
+    .nav-button {
+      min-height: 54px; border: 0; background: transparent; color: #999a91;
+      border-radius: 10px; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 5px; font-size: 10px;
+    }
+    .nav-glyph { font-family: var(--serif); font-size: 18px; line-height: 1; }
+    .nav-button:hover { color: #fff; background: #292a25; }
+    .nav-button.active { color: #fff; background: #34352f; }
+    .nav-bottom { margin-top: auto; }
+
+    .side-panel, .inspector {
+      background: var(--panel); min-width: 0; overflow: auto; padding: 22px 18px;
+      scrollbar-width: thin; scrollbar-color: #c8c4ba transparent;
+    }
+    .side-panel { border-right: 1px solid var(--line); }
+    .inspector { border-left: 1px solid var(--line); }
+    .panel-kicker { color: var(--muted); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; margin-bottom: 7px; }
+    .panel-title-row { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .panel-title { font-family: var(--serif); font-size: 21px; font-weight: 500; margin: 0; }
+    .panel-title-row .icon-btn { margin-left: auto; }
+    .section-block { padding: 16px 0; border-top: 1px solid var(--line); }
+    .section-block:first-of-type { border-top: 0; padding-top: 0; }
+    .section-heading {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+      color: var(--muted); font-size: 11px; letter-spacing: .08em;
+    }
+    .section-heading span:last-child { margin-left: auto; }
+    .stack { display: flex; flex-direction: column; gap: 7px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row.wrap { flex-wrap: wrap; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field > label, .field-label { color: var(--muted); font-size: 11px; }
+    input[type="text"], textarea, select, input[type="number"] {
+      width: 100%; border: 1px solid var(--line); background: rgba(255,255,255,.78);
+      border-radius: 8px; padding: 9px 10px;
+    }
+    textarea { min-height: 88px; resize: vertical; line-height: 1.65; }
+    select { min-height: 37px; }
+    input[type="color"] {
+      appearance: none; width: 38px; height: 30px; padding: 2px; border: 1px solid var(--line);
+      background: #fff; border-radius: 7px;
+    }
+    input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+    input[type="checkbox"] { accent-color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .hint { color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .tiny { font-size: 10px; color: var(--muted); }
+    .empty {
+      border: 1px dashed var(--line); border-radius: 10px; padding: 18px 12px;
+      text-align: center; color: var(--muted); line-height: 1.7;
+    }
+    .list-item {
+      width: 100%; display: flex; align-items: center; gap: 9px; text-align: left;
+      border: 1px solid transparent; background: transparent; border-radius: 8px;
+      padding: 9px 8px; color: var(--muted);
+    }
+    .list-item:hover { background: #efede6; color: var(--ink); }
+    .list-item.active { background: #e7e2d8; color: var(--ink); border-color: #d9d3c7; }
+    .list-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .52; flex: 0 0 auto; }
+    .list-copy { min-width: 0; flex: 1; }
+    .list-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+    .list-meta { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+    .check-item {
+      display: flex; align-items: flex-start; gap: 8px; padding: 8px;
+      border-radius: 8px; background: rgba(255,255,255,.42); border: 1px solid transparent;
+    }
+    .check-item:hover { border-color: var(--line); }
+    .check-item input { margin-top: 2px; }
+    .check-copy { flex: 1; min-width: 0; font-size: 11px; line-height: 1.5; }
+    .pill {
+      display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 99px;
+      background: #e8e4da; color: var(--muted); font-size: 9px;
+    }
+    .trigger-reference {
+      width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+      padding: 10px; border: 1px solid var(--line); border-radius: 9px;
+      background: rgba(255,255,255,.52); text-align: left;
+    }
+    .trigger-reference:hover { background: #fff; border-color: #c9c3b7; }
+    .trigger-choice-text { font-size: 11px; line-height: 1.55; white-space: pre-wrap; color: var(--ink); }
+    .trigger-choice-link {
+      width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink);
+      font-size: 11px; line-height: 1.55; white-space: pre-wrap; text-align: left;
+    }
+    .trigger-choice-link:hover { color: var(--accent); }
+    .trigger-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+    .trigger-toggle {
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 7px;
+      border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.7);
+      color: var(--muted); font-size: 9px;
+    }
+    .trigger-toggle:has(input:checked) { border-color: var(--accent); color: var(--ink); background: #fff; }
+    .trigger-reference textarea { min-height: 72px; font-size: 10px; }
+    .trigger-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .trigger-tag {
+      display: inline-flex; padding: 3px 7px; border-radius: 99px;
+      background: #e8e4da; color: #5b5850; font-size: 9px; line-height: 1.4;
+    }
+    .trigger-detail {
+      padding: 7px 8px; border-left: 2px solid var(--accent); background: rgba(244,241,233,.75);
+      color: var(--muted); font-family: var(--serif); font-size: 10px; line-height: 1.6; white-space: pre-wrap;
+    }
+
+    .workspace { min-width: 0; min-height: 0; position: relative; overflow: hidden; background: #d9d5ca; }
+    .canvas-shell {
+      position: absolute; inset: 0; overflow: hidden; cursor: grab;
+      background-color: var(--board-bg, #f4f1ea);
+      background-image: radial-gradient(rgba(74,70,62,.12) .7px, transparent .7px);
+      background-size: var(--grid-size, 22px) var(--grid-size, 22px);
+      background-position: var(--grid-x, 0px) var(--grid-y, 0px);
+    }
+    .canvas-shell.panning { cursor: grabbing; }
+    .scene {
+      position: absolute; left: 0; top: 0; width: 1px; height: 1px;
+      transform-origin: 0 0; overflow: visible;
+    }
+    .edge-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .edge-hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+    .edge-path { fill: none; stroke-width: 1.6; }
+    .edge-path.selected { stroke-width: 3.2; filter: drop-shadow(0 0 3px rgba(185,101,73,.4)); }
+    .node-card {
+      position: absolute; min-width: 120px; min-height: 68px; border: 1px solid rgba(52,50,44,.28);
+      border-radius: 8px; padding: 16px 17px; display: flex; align-items: center;
+      white-space: pre-wrap; line-height: 1.7; font-family: var(--serif); font-size: 14px;
+      box-shadow: 0 10px 24px rgba(42,39,33,.08); cursor: move; user-select: none;
+      transition: box-shadow .18s ease, border-color .18s ease;
+    }
+    .node-card:hover { box-shadow: 0 12px 30px rgba(42,39,33,.13); }
+    .node-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(185,101,73,.18), 0 14px 34px rgba(42,39,33,.14); }
+    .node-status {
+      position: absolute; left: 9px; top: 8px; width: 5px; height: 5px;
+      border-radius: 50%; background: var(--accent); opacity: .75;
+    }
+    .port {
+      position: absolute; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff;
+      background: var(--accent); opacity: 0; transition: .15s; z-index: 3;
+    }
+    .node-card:hover .port, .node-card.selected .port { opacity: 1; }
+    .port.n { top: -7px; left: calc(50% - 6px); cursor: crosshair; }
+    .port.e { right: -7px; top: calc(50% - 6px); cursor: crosshair; }
+    .port.s { bottom: -7px; left: calc(50% - 6px); cursor: crosshair; }
+    .port.w { left: -7px; top: calc(50% - 6px); cursor: crosshair; }
+    .resize-handle {
+      position: absolute; width: 13px; height: 13px; right: 2px; bottom: 2px;
+      border-right: 2px solid rgba(50,48,42,.45); border-bottom: 2px solid rgba(50,48,42,.45);
+      cursor: nwse-resize; opacity: 0;
+    }
+    .node-card:hover .resize-handle, .node-card.selected .resize-handle { opacity: 1; }
+    .canvas-tools {
+      position: absolute; left: 18px; bottom: 108px; display: flex; align-items: center; gap: 5px;
+      padding: 5px; background: rgba(250,249,245,.92); border: 1px solid var(--line);
+      border-radius: 10px; box-shadow: var(--shadow); z-index: 8;
+    }
+    .canvas-tools button { border: 0; background: transparent; width: 31px; height: 31px; border-radius: 7px; }
+    .canvas-tools button:hover { background: #e9e6dd; }
+    .zoom-readout { min-width: 44px; text-align: center; font-size: 10px; color: var(--muted); }
+    .connection-help {
+      position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
+      background: #252620; color: #fff; padding: 9px 13px; border-radius: 9px;
+      font-size: 11px; z-index: 9; box-shadow: var(--shadow);
+    }
+
+    .timeline {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 92px; z-index: 10;
+      background: rgba(250,249,245,.94); border-top: 1px solid var(--line);
+      display: flex; align-items: center; gap: 12px; padding: 13px 17px; backdrop-filter: blur(12px);
+    }
+    .timeline-label { width: 54px; flex: 0 0 54px; }
+    .timeline-label strong { display: block; font-size: 11px; }
+    .timeline-label span { font-size: 9px; color: var(--muted); }
+    .timeline-track { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; flex: 1; padding: 4px; }
+    .moment-card {
+      flex: 0 0 154px; border: 1px solid var(--line); background: #fff; border-radius: 8px;
+      padding: 9px 10px; text-align: left; transition: .15s; cursor: grab;
+    }
+    .moment-card:hover { border-color: #aaa69c; }
+    .moment-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(185,101,73,.12); }
+    .moment-card.dragging { opacity: .38; }
+    .moment-index { font-size: 9px; color: var(--muted); }
+    .moment-name { font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .moment-meta { color: var(--muted); font-size: 9px; margin-top: 3px; }
+    .timeline-add { flex: 0 0 auto; }
+
+    .choice-designer, .glossary-designer {
+      position: absolute; inset: 0 0 92px 0; overflow: auto; padding: 54px;
+      background: #f0eee7;
+    }
+    .choice-stage {
+      min-height: 100%; border: 1px solid #dedad0; border-radius: 16px; background: #f8f7f2;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 55px; position: relative;
+    }
+    .stage-eyebrow { color: var(--muted); font-size: 10px; letter-spacing: .18em; margin-bottom: 22px; }
+    .stage-title { font-family: var(--serif); font-size: 25px; font-weight: 500; margin: 0 0 18px; }
+    .stage-fixed-text {
+      width: min(680px, 90%); min-height: 94px; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 28px; padding: 18px 28px; border-top: 1px solid #ded9ce; border-bottom: 1px solid #ded9ce;
+      color: #4b4942; font-family: var(--serif); font-size: 15px; line-height: 1.9; text-align: center;
+      white-space: pre-wrap;
+    }
+    .stage-fixed-text.empty { color: var(--muted); font-size: 12px; }
+    .choice-cards { width: min(680px, 90%); display: flex; flex-direction: column; gap: 11px; }
+    .choice-card {
+      width: 100%; border: 1px solid #d8d3c8; background: rgba(255,255,255,.72);
+      border-radius: 10px; padding: 16px 20px; font-family: var(--serif);
+      line-height: 1.7; text-align: center; transition: .18s;
+    }
+    .choice-card:hover, .choice-card.active { border-color: var(--accent); background: #fff; transform: translateY(-1px); }
+    .choice-card.disabled { opacity: .38; text-decoration: line-through; }
+    .stage-note { margin-top: 22px; color: var(--muted); font-size: 10px; }
+
+    .glossary-designer { padding: 38px 46px; }
+    .glossary-sheet {
+      width: min(900px, 100%); min-height: 100%; margin: 0 auto; background: #fbfaf6;
+      border: 1px solid var(--line); border-radius: 14px; padding: 33px 38px;
+      box-shadow: 0 15px 42px rgba(45,42,35,.07);
+    }
+    .glossary-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .glossary-head h2 { font-family: var(--serif); font-size: 25px; font-weight: 500; margin: 0; }
+    .glossary-head > span { color: var(--muted); font-size: 10px; }
+    .glossary-head .sort-control { margin-left: auto; }
+    .sort-control {
+      display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 3px;
+      border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.68);
+    }
+    .sort-control button {
+      border: 0; border-radius: 6px; background: transparent; padding: 7px 11px;
+      color: var(--muted); font-size: 10px; white-space: nowrap;
+    }
+    .sort-control button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(30,30,25,.07); }
+    .glossary-sort-note { margin: 0 0 18px; color: var(--muted); font-size: 10px; text-align: right; }
+    .glossary-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+    .category-tabs { display: flex; gap: 3px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+    .category-tab {
+      border: 0; border-bottom: 2px solid transparent; background: transparent;
+      padding: 10px 15px; color: var(--muted); white-space: nowrap;
+    }
+    .category-tab.active { color: var(--ink); border-bottom-color: var(--accent); }
+    .entry-layout { display: grid; grid-template-columns: 190px 1fr; gap: 35px; padding-top: 28px; }
+    .entry-nav { display: flex; flex-direction: column; gap: 5px; }
+    .entry-nav button {
+      text-align: left; border: 0; border-radius: 7px; background: transparent; padding: 9px 10px;
+      color: var(--muted);
+    }
+    .entry-nav button:hover, .entry-nav button.active { color: var(--ink); background: #eeeae1; }
+    .entry-sortable { cursor: grab; }
+    .entry-sortable.dragging { opacity: .38; }
+    .entry-article h3 { font-family: var(--serif); font-size: 21px; font-weight: 500; margin: 0 0 16px; }
+    .entry-article p { font-family: var(--serif); white-space: pre-wrap; line-height: 1.95; color: #4b4942; margin: 0; }
+
+    .preview-layout { flex: 1; min-height: 0; position: relative; background: var(--board-bg, #f4f1ea); }
+    .preview-layout.interface-reveal > .preview-top button,
+    .preview-layout.interface-reveal > .preview-glossary .preview-glossary-inner,
+    .preview-layout.interface-reveal > .preview-board .scene,
+    .preview-layout.interface-reveal > .preview-bottom .preview-progress,
+    .preview-layout.interface-reveal > .preview-bottom .preview-back-btn,
+    .preview-layout.interface-reveal > .preview-bottom .next-btn,
+    .choice-overlay.choice-interface-reveal > .choice-overlay-content {
+      animation: informationReveal .6s cubic-bezier(.22,.61,.36,1) both;
+      will-change: opacity, filter;
+    }
+    @keyframes informationReveal {
+      0% { opacity: .04; filter: blur(14px); }
+      36% { opacity: .56; filter: blur(7px); }
+      100% { opacity: 1; filter: blur(0); }
+    }
+    .preview-top {
+      position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 18;
+      display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line);
+      background: rgba(250,249,245,.9); border-radius: 10px; box-shadow: 0 8px 28px rgba(38,35,30,.08);
+      backdrop-filter: blur(12px);
+    }
+    .preview-top button { border: 0; background: transparent; padding: 8px 18px; border-radius: 7px; color: var(--muted); }
+    .preview-top button.active { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(30,30,25,.07); }
+    .preview-board {
+      position: absolute; inset: 0; overflow: hidden; cursor: grab;
+      background-color: var(--board-bg, #f4f1ea);
+    }
+    .preview-node { cursor: default; pointer-events: none; }
+    .preview-node.changed {
+      animation: clueGlow 2.8s ease both;
+      cursor: pointer; pointer-events: auto;
+    }
+    .preview-node:not(.changed) .node-status { display: none; }
+    .preview-node.changed .node-status { display: block; }
+    @keyframes clueGlow {
+      0% { box-shadow: 0 0 0 0 rgba(185,101,73,0), 0 10px 24px rgba(42,39,33,.08); border-color: rgba(52,50,44,.28); }
+      22% { box-shadow: 0 0 0 5px rgba(185,101,73,.18), 0 0 35px rgba(185,101,73,.32); border-color: var(--accent); }
+      100% { box-shadow: 0 10px 24px rgba(42,39,33,.08); border-color: rgba(52,50,44,.28); }
+    }
+    .preview-glossary {
+      position: absolute; inset: 0; overflow: auto; padding: 92px 8vw 122px;
+      background: #f3f1ea;
+    }
+    .preview-glossary-inner { max-width: 940px; margin: 0 auto; }
+    .preview-glossary .category-tabs { justify-content: center; }
+    .preview-entry {
+      max-width: 720px; margin: 38px auto 0; padding-bottom: 34px; border-bottom: 1px solid var(--line);
+      position: relative;
+    }
+    .preview-entry.updated { cursor: pointer; }
+    .preview-entry.updated:hover h3 { color: var(--accent); }
+    .preview-entry:last-child { border-bottom: 0; }
+    .preview-entry h3 { font-family: var(--serif); font-size: 20px; font-weight: 500; }
+    .preview-entry p { font-family: var(--serif); white-space: pre-wrap; line-height: 2; color: #504e47; }
+    .new-dot {
+      display: inline-block; width: 6px; height: 6px; margin-left: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 12px rgba(185,101,73,.6); vertical-align: middle;
+    }
+    .preview-bottom {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 90px; z-index: 16;
+      display: flex; align-items: center; gap: 20px; padding: 15px 28px;
+      background: linear-gradient(transparent, rgba(244,242,235,.96) 32%);
+    }
+    .preview-progress { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; }
+    .preview-back-btn { min-width: 112px; }
+    .progress-step { width: 28px; height: 2px; background: #c9c5bb; border-radius: 2px; }
+    .progress-step.done { background: var(--ink); }
+    .progress-step.current { background: var(--accent); }
+    .next-btn {
+      margin-left: auto; min-width: 125px; padding: 12px 24px; border-radius: 99px;
+      border: 1px solid var(--ink); background: var(--ink); color: #fff;
+    }
+    .next-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(35,35,30,.18); }
+
+    .choice-overlay {
+      position: fixed; inset: 62px 0 0; z-index: 60; display: flex;
+      align-items: center; justify-content: center; padding: 28px 20px 22px;
+      background: rgba(247,246,241,.93); backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+    .choice-overlay-content {
+      width: min(760px, 100%); max-height: 100%; min-height: 0;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .overlay-kicker { flex: none; color: var(--muted); font-size: 10px; letter-spacing: .2em; margin-bottom: 14px; }
+    .overlay-title { flex: none; font-family: var(--serif); font-size: 26px; font-weight: 500; margin: 0 0 14px; }
+    .overlay-fixed-text {
+      flex: 0 1 auto; width: min(680px, 100%); min-height: 82px; max-height: min(28vh, 220px);
+      display: flex; align-items: center; justify-content: center; overflow-y: auto;
+      margin-bottom: 18px; padding: 16px 30px; border-top: 1px solid #d7d2c7; border-bottom: 1px solid #d7d2c7;
+      color: #403e38; font-family: var(--serif); font-size: 17px; line-height: 1.95; text-align: center;
+      white-space: pre-wrap;
+    }
+    .overlay-choices {
+      flex: 1 1 auto; width: min(700px, 100%); min-height: 0; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px; padding: 4px 10px 12px;
+      overscroll-behavior: contain; scrollbar-color: #bdb8ac transparent;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%);
+    }
+    .overlay-choice {
+      border: 1px solid transparent; background: transparent; padding: 15px 22px;
+      border-radius: 10px; text-align: center; font-family: var(--serif); font-size: 16px;
+      line-height: 1.75; transition: .18s;
+    }
+    .overlay-choice:hover { border-color: #c8c3b7; background: rgba(255,255,255,.65); }
+    .overlay-choice.selected { border-color: var(--accent); background: #fff; box-shadow: 0 8px 30px rgba(45,42,35,.08); }
+    .overlay-actions { flex: none; margin-top: 16px; display: flex; align-items: center; gap: 10px; }
+    .overlay-empty { flex: 1 1 auto; display: flex; align-items: center; color: var(--muted); font-family: var(--serif); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px);
+      background: #252620; color: #fff; border-radius: 8px; padding: 10px 14px;
+      font-size: 11px; opacity: 0; pointer-events: none; transition: .22s; z-index: 100;
+      box-shadow: var(--shadow);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+      background: rgba(28,29,25,.38); backdrop-filter: blur(5px);
+    }
+    .modal {
+      width: min(560px, calc(100vw - 40px)); max-height: 82vh; overflow: auto;
+      background: #faf9f5; border-radius: 14px; padding: 25px; box-shadow: 0 24px 80px rgba(20,20,18,.25);
+    }
+    .modal h2 { margin: 0 0 8px; font-family: var(--serif); font-weight: 500; }
+    .modal p { color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+    .storage-warning {
+      display: none; padding: 8px 12px; background: #fff3d9; color: #7c5c18;
+      border-bottom: 1px solid #eedcae; text-align: center; font-size: 11px;
+    }
+    .storage-warning.show { display: block; }
+
+    @media (max-width: 1120px) {
+      .editor-layout { grid-template-columns: 64px 250px minmax(380px,1fr); }
+      .inspector { position: absolute; right: 0; top: 62px; bottom: 0; width: 310px; z-index: 24; box-shadow: -18px 0 45px rgba(35,33,28,.12); }
+      .brand { min-width: 190px; }
+    }
+  </style>
+<script id="clueEmbeddedProject">window.__CLUE_BOARD_READ_ONLY__=false;window.__CLUE_BOARD_EXPORT_ID__="cloud-shell";window.__CLUE_BOARD_PROJECT__={"version":1,"name":"未命名线索板","theme":{"background":"#ffffff","node":"#fffdf8","nodeText":"#2b2a25","line":"#747168","accent":"#b96549"},"nodes":[],"edges":[],"categories":[],"choices":[],"moments":[],"glossarySortMode":"preset"};</script></head>
+<body>
+  <div id="storageWarning" class="storage-warning">浏览器禁止本地存储。请使用“导出HTML”保存修改。</div>
+  <div id="app" class="app"></div>
+  <div id="toast" class="toast"></div>
+  <div id="modalRoot"></div>
+  <div id="cloudRoot"></div>
+  <script>
+  (function () {
+    "use strict";
+
+    var READ_ONLY_EXPORT = window.__CLUE_BOARD_READ_ONLY__ === true;
+    var EMBEDDED_PROJECT = window.__CLUE_BOARD_PROJECT__ || null;
+    var EXPORT_INSTANCE_ID = window.__CLUE_BOARD_EXPORT_ID__ || "";
+    var STORAGE_KEY = "clue-board-studio.project.v1" + (EXPORT_INSTANCE_ID ? "." + EXPORT_INSTANCE_ID : "");
+    var app = document.getElementById("app");
+    var toastEl = document.getElementById("toast");
+    var storageWarning = document.getElementById("storageWarning");
+    var modalRoot = document.getElementById("modalRoot");
+    var saveTimer = null;
+    var toastTimer = null;
+    var interfaceRevealTimer = null;
+    var gesture = null;
+    var draggedMomentId = null;
+    var draggedEntryId = null;
+    var pendingModalAction = null;
+    var undoStack = [];
+    var redoStack = [];
+    var cloudAdapter = null;
+    var runtimeCloudProject = false;
+    var runtimeReadOnly = false;
+    var runtimeSaveState = "";
+
+    var ui = {
+      mode: READ_ONLY_EXPORT ? "preview" : "edit",
+      section: "board",
+      selectedNodeId: "n1",
+      selectedEdgeId: null,
+      selectedMomentId: "m1",
+      selectedChoiceId: "c1",
+      selectedCategoryId: "cat-people",
+      selectedEntryId: "entry-ferryman",
+      viewport: { x: 95, y: 55, scale: .72 },
+      previewViewport: { x: 45, y: 70, scale: .78 }
+    };
+
+    function uid(prefix) {
+      return prefix + "-" + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+    }
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function baseEffects() {
+      return {
+        showNodes: [],
+        nodeText: [],
+        showCategories: [],
+        categoryText: [],
+        showEntries: [],
+        entryText: []
+      };
+    }
+
+    function defaultProject() {
+      return {
+        version: 1,
+        name: "渡口旧案",
+        glossarySortMode: "acquired",
+        theme: {
+          background: "#f2efe7",
+          node: "#fffdf8",
+          nodeText: "#2b2a25",
+          line: "#747168",
+          accent: "#b96549"
+        },
+        nodes: [
+          { id: "n1", x: 160, y: 160, w: 245, h: 108, text: "六月十二日夜\n渡口最后一次鸣钟", color: "", initial: false },
+          { id: "n2", x: 520, y: 110, w: 255, h: 116, text: "守桥人声称：\n雨停之前，没有人过桥", color: "#fffaf0", initial: false },
+          { id: "n3", x: 470, y: 360, w: 235, h: 104, text: "河面留下三圈逆流", color: "#f4f8f7", initial: false },
+          { id: "n4", x: 850, y: 285, w: 250, h: 112, text: "桥下找到一只湿透的旧鞋\n鞋底沾有红色泥屑", color: "#fff7f1", initial: false },
+          { id: "n5", x: 875, y: 78, w: 245, h: 112, text: "守桥人的灯油账目\n比平日多出半斤", color: "#f7f5ec", initial: false },
+          { id: "n6", x: 1175, y: 205, w: 250, h: 120, text: "渡口账簿缺失一页\n撕痕仍然新鲜", color: "#f5f1f8", initial: false },
+          { id: "n7", x: 1080, y: 510, w: 260, h: 122, text: "旧鞋的主人三年前已经溺亡", color: "#f0f5f4", initial: false }
+        ],
+        edges: [
+          { id: "e1", from: "n1", to: "n2", arrow: true, color: "", curve: -35 },
+          { id: "e2", from: "n1", to: "n3", arrow: false, color: "", curve: 34 },
+          { id: "e3", from: "n3", to: "n4", arrow: true, color: "", curve: -18 },
+          { id: "e4", from: "n2", to: "n5", arrow: true, color: "", curve: 14 },
+          { id: "e5", from: "n4", to: "n6", arrow: false, color: "", curve: -42 },
+          { id: "e6", from: "n4", to: "n7", arrow: true, color: "", curve: 48 }
+        ],
+        categories: [
+          {
+            id: "cat-people", name: "人物", initial: false,
+            entries: [
+              { id: "entry-ferryman", title: "守桥人", body: "五十八岁，独居桥东。每逢涨水便负责封桥。\n\n他坚持说，六月十二日夜没有任何人从桥上经过。", initial: false },
+              { id: "entry-shoe-owner", title: "旧鞋的主人", body: "姓名不详。旧鞋内侧绣着一个已经褪色的“泊”字。", initial: false }
+            ]
+          },
+          {
+            id: "cat-places", name: "地点", initial: false,
+            entries: [
+              { id: "entry-bridge", title: "石梁桥", body: "连接河谷东西两岸的唯一石桥。桥下水流平缓，却从未有人能摸到河底。", initial: false },
+              { id: "entry-mud", title: "红泥滩", body: "位于渡口上游。雨后泥土呈暗红色，容易附着在鞋底。", initial: false }
+            ]
+          },
+          {
+            id: "cat-omens", name: "异象", initial: false,
+            entries: [
+              { id: "entry-rings", title: "逆流", body: "河水偶尔会在无风时形成逆向扩散的涟漪。当地人认为，那是河流在回想已经发生过的事。", initial: false }
+            ]
+          }
+        ],
+        choices: [
+          {
+            id: "c1", text: "沿着河岸寻找被雨水冲走的遗落物",
+            effects: {
+              showNodes: ["n1", "n3", "n4"],
+              nodeText: [{ nodeId: "n3", text: "三圈逆流都指向桥下\n水面浮着细小的红色泥屑" }],
+              showCategories: [],
+              showEntries: ["entry-bridge", "entry-mud"],
+              entryText: []
+            }
+          },
+          {
+            id: "c2", text: "重新询问守桥人那一夜灯火的用量",
+            effects: {
+              showNodes: ["n1", "n2", "n5"],
+              nodeText: [{ nodeId: "n2", text: "守桥人改口：\n雨停前，他曾短暂离开桥头" }],
+              showCategories: [],
+              showEntries: ["entry-bridge"],
+              entryText: [{ entryId: "entry-ferryman", text: "五十八岁，独居桥东。每逢涨水便负责封桥。\n\n他第一次询问时坚称无人过桥；追问灯油后，他承认自己曾离开桥头约一刻钟。" }]
+            }
+          },
+          {
+            id: "c3", text: "翻阅渡口保存多年的旧账簿",
+            effects: {
+              showNodes: ["n6"],
+              nodeText: [],
+              showCategories: [],
+              showEntries: ["entry-shoe-owner"],
+              entryText: []
+            }
+          },
+          {
+            id: "c4", text: "向老人打听河面逆流的旧传说",
+            effects: {
+              showNodes: ["n7"],
+              nodeText: [],
+              showCategories: ["cat-omens"],
+              showEntries: ["entry-rings"],
+              entryText: [{ entryId: "entry-shoe-owner", text: "旧鞋属于三年前溺亡的摆渡人卢泊。\n\n奇怪的是，鞋底红泥仍然新鲜，像是昨夜才从红泥滩走来。" }]
+            }
+          }
+        ],
+        moments: [
+          { id: "m1", title: "雨夜之后", fixedText: "河水带走了一些东西，也留下了一些东西。", mode: "single", choiceIds: ["c1", "c2"] },
+          { id: "m2", title: "第二次追索", fixedText: "旧证词出现了裂缝。你准备先从哪里继续？", mode: "single", choiceIds: ["c1", "c2", "c3"] },
+          { id: "m3", title: "线索汇合", fixedText: "几条孤立的线索开始彼此照亮。", mode: "multi", choiceIds: ["c1", "c2", "c3", "c4"] }
+        ]
+      };
+    }
+
+    function normalizeProject(raw) {
+      var p = raw && typeof raw === "object" ? raw : defaultProject();
+      p.version = 1;
+      p.name = p.name || "未命名线索板";
+      p.glossarySortMode = p.glossarySortMode === "preset" ? "preset" : "acquired";
+      p.theme = Object.assign(defaultProject().theme, p.theme || {});
+      p.nodes = Array.isArray(p.nodes) ? p.nodes : [];
+      p.edges = Array.isArray(p.edges) ? p.edges : [];
+      p.categories = Array.isArray(p.categories) ? p.categories : [];
+      p.choices = Array.isArray(p.choices) ? p.choices : [];
+      p.moments = Array.isArray(p.moments) ? p.moments : [];
+      p.nodes.forEach(function (node) { node.initial = false; });
+      p.choices.forEach(function (choice) {
+        choice.effects = Object.assign(baseEffects(), choice.effects || {});
+        Object.keys(baseEffects()).forEach(function (key) {
+          if (!Array.isArray(choice.effects[key])) choice.effects[key] = [];
+        });
+      });
+      p.categories.forEach(function (cat) {
+        cat.initial = false;
+        cat.entries = Array.isArray(cat.entries) ? cat.entries : [];
+        cat.entries.forEach(function (entry) { entry.initial = false; });
+      });
+      p.moments.forEach(function (moment) {
+        moment.choiceIds = Array.isArray(moment.choiceIds) ? moment.choiceIds : [];
+        moment.mode = moment.mode === "multi" ? "multi" : "single";
+        moment.fixedText = typeof moment.fixedText === "string" ? moment.fixedText : "";
+      });
+      return p;
+    }
+
+    var storageAvailable = !READ_ONLY_EXPORT;
+    if (!READ_ONLY_EXPORT) {
+      try {
+        localStorage.setItem("__clue_test__", "1");
+        localStorage.removeItem("__clue_test__");
+      } catch (error) {
+        storageAvailable = false;
+        storageWarning.classList.add("show");
+      }
+    }
+
+    function loadProject() {
+      if (READ_ONLY_EXPORT && EMBEDDED_PROJECT) {
+        return normalizeProject(clone(EMBEDDED_PROJECT));
+      }
+      if (!storageAvailable) {
+        return EMBEDDED_PROJECT ? normalizeProject(clone(EMBEDDED_PROJECT)) : defaultProject();
+      }
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return normalizeProject(JSON.parse(raw));
+        if (EMBEDDED_PROJECT) return normalizeProject(clone(EMBEDDED_PROJECT));
+        return defaultProject();
+      } catch (error) {
+        return EMBEDDED_PROJECT ? normalizeProject(clone(EMBEDDED_PROJECT)) : defaultProject();
+      }
+    }
+
+    var project = loadProject();
+    var preview = makePreviewState();
+    var previewHistory = [];
+
+    function makePreviewState(startMomentIndex) {
+      var visibleNodes = {};
+      var visibleCategories = {};
+      var visibleEntries = {};
+      var entryAcquiredAt = {};
+      var startIndex = Number(startMomentIndex);
+      if (!Number.isFinite(startIndex)) startIndex = 0;
+      startIndex = project.moments.length ? Math.max(0, Math.min(project.moments.length - 1, Math.floor(startIndex))) : 0;
+      return {
+        view: "glossary",
+        glossarySortMode: project.glossarySortMode,
+        momentIndex: startIndex,
+        startMomentIndex: startIndex,
+        choiceOpen: project.moments.length > 0,
+        triggered: {},
+        visibleNodes: visibleNodes,
+        nodeText: {},
+        visibleCategories: visibleCategories,
+        categoryText: {},
+        visibleEntries: visibleEntries,
+        entryAcquiredAt: entryAcquiredAt,
+        acquisitionCounter: 0,
+        entryText: {},
+        highlights: {},
+        categoryHighlights: {},
+        entryHighlights: {},
+        viewUpdates: { glossary: false, board: false },
+        multiSelected: {}
+      };
+    }
+
+    function esc(value) {
+      return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function attr(value) {
+      return esc(value);
+    }
+
+    function nl(value) {
+      return esc(value).replace(/\n/g, "<br>");
+    }
+
+    function choiceById(id) { return project.choices.find(function (item) { return item.id === id; }); }
+    function nodeById(id) { return project.nodes.find(function (item) { return item.id === id; }); }
+    function edgeById(id) { return project.edges.find(function (item) { return item.id === id; }); }
+    function momentById(id) { return project.moments.find(function (item) { return item.id === id; }); }
+    function categoryById(id) { return project.categories.find(function (item) { return item.id === id; }); }
+    function entryById(id) {
+      var found = null;
+      project.categories.some(function (cat) {
+        found = cat.entries.find(function (entry) { return entry.id === id; }) || null;
+        return !!found;
+      });
+      return found;
+    }
+    function categoryForEntry(id) {
+      return project.categories.find(function (cat) {
+        return cat.entries.some(function (entry) { return entry.id === id; });
+      });
+    }
+
+    function checkpoint() {
+      if (!canModifyProject()) return;
+      undoStack.push(JSON.stringify(project));
+      if (undoStack.length > 40) undoStack.shift();
+      redoStack = [];
+    }
+
+    function mutate(callback, message) {
+      if (!canModifyProject()) { toast("当前项目为只读状态"); return; }
+      checkpoint();
+      callback();
+      normalizeProject(project);
+      saveProject();
+      render();
+      if (message) toast(message);
+    }
+
+    function saveProject() {
+      if (!canModifyProject()) return;
+      var state = document.getElementById("saveState");
+      if (state) state.textContent = runtimeCloudProject ? "正在同步…" : "正在保存…";
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        if (runtimeCloudProject && cloudAdapter && typeof cloudAdapter.saveProject === "function") {
+          cloudAdapter.saveProject(clone(project));
+          return;
+        }
+        if (storageAvailable) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+          } catch (error) {
+            storageAvailable = false;
+            storageWarning.classList.add("show");
+          }
+        }
+        var current = document.getElementById("saveState");
+        if (current) current.textContent = storageAvailable ? "已保存于本机" : "尚未备份";
+      }, 140);
+    }
+
+    function canModifyProject() {
+      return !READ_ONLY_EXPORT && !runtimeReadOnly;
+    }
+
+    function saveStateText() {
+      if (runtimeReadOnly) return "只读";
+      if (runtimeCloudProject) return runtimeSaveState || "已同步";
+      return storageAvailable ? "已保存于本机" : "尚未备份";
+    }
+
+    function toast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1900);
+    }
+
+    function applyTheme() {
+      document.documentElement.style.setProperty("--board-bg", project.theme.background);
+      document.documentElement.style.setProperty("--accent", project.theme.accent);
+    }
+
+    function topbarHtml() {
+      if (READ_ONLY_EXPORT) {
+        return '<header class="topbar">' +
+          '<div class="brand"><span class="brand-mark"></span><span class="brand-copy">' +
+          '<span class="brand-title">线索演绎板</span><span class="brand-sub">' + esc(project.name) + '</span></span></div>' +
+          '<span class="pill">只读预览</span><div class="top-spacer"></div>' +
+          '<div class="top-actions"><button class="ghost-btn" data-action="preview-reset">重新开始</button></div></header>';
+      }
+      return '<header class="topbar">' +
+        '<div class="brand"><span class="brand-mark"></span><span class="brand-copy">' +
+        '<span class="brand-title">线索演绎板</span><span class="brand-sub">' + esc(project.name) + '</span></span></div>' +
+        '<div class="mode-switch"><button data-action="mode-edit" class="' + (ui.mode === "edit" ? "active" : "") + '">编辑</button>' +
+        '<button data-action="mode-preview" class="' + (ui.mode === "preview" ? "active" : "") + '">预览</button></div>' +
+        '<div class="top-spacer"></div>' +
+        (ui.mode === "edit" ?
+          '<button class="icon-btn" data-action="undo" title="撤销" ' + (undoStack.length ? "" : "disabled") + '>↶</button>' +
+          '<button class="icon-btn" data-action="redo" title="重做" ' + (redoStack.length ? "" : "disabled") + '>↷</button>' +
+          '<span id="saveState" class="save-state">' + esc(saveStateText()) + '</span>' +
+          '<div class="top-actions"><button class="ghost-btn" data-action="export-html">导出HTML</button>' +
+          '<button class="ghost-btn" data-action="export-preview">导出只读预览</button>' +
+          '<button class="solid-btn" data-action="mode-preview">开始预览</button></div>'
+          :
+          '<div class="top-actions"><button class="ghost-btn" data-action="preview-reset">重新开始</button>' +
+          '<button class="solid-btn" data-action="mode-edit">返回编辑</button></div>') +
+        '</header>';
+    }
+
+    function navHtml() {
+      var items = [
+        ["board", "图", "线索板"],
+        ["choices", "择", "选择"],
+        ["glossary", "词", "词条"],
+        ["appearance", "色", "外观"]
+      ];
+      return '<nav class="nav-rail" aria-label="编辑工具">' +
+        items.map(function (item) {
+          return '<button class="nav-button ' + (ui.section === item[0] ? "active" : "") +
+            '" data-action="nav" data-value="' + item[0] + '"><span class="nav-glyph">' + item[1] +
+            '</span><span>' + item[2] + '</span></button>';
+        }).join("") +
+        '<button class="nav-button nav-bottom" data-action="help"><span class="nav-glyph">?</span><span>帮助</span></button></nav>';
+    }
+
+    function render() {
+      applyTheme();
+      if (READ_ONLY_EXPORT || ui.mode === "preview") {
+        app.innerHTML = topbarHtml() + previewHtml();
+      } else {
+        app.innerHTML = topbarHtml() + '<div class="editor-layout">' + navHtml() +
+          '<aside class="side-panel">' + sidePanelHtml() + '</aside>' +
+          '<main class="workspace">' + workspaceHtml() + timelineHtml() + '</main>' +
+          '<aside class="inspector">' + inspectorHtml() + '</aside></div>';
+      }
+      app.classList.toggle("runtime-readonly", runtimeReadOnly);
+      if (runtimeReadOnly) {
+        app.querySelectorAll("input, textarea, select").forEach(function (element) { element.disabled = true; });
+        app.querySelectorAll("[draggable=true]").forEach(function (element) { element.draggable = false; });
+      }
+      if (cloudAdapter && typeof cloudAdapter.onRender === "function") cloudAdapter.onRender();
+    }
+
+    function sidePanelHtml() {
+      if (ui.section === "choices") return choicesPanelHtml();
+      if (ui.section === "glossary") return glossaryPanelHtml();
+      if (ui.section === "appearance") return appearancePanelHtml();
+      return boardPanelHtml();
+    }
+
+    function boardPanelHtml() {
+      var nodes = project.nodes.map(function (node) {
+        return '<button class="list-item ' + (ui.selectedNodeId === node.id ? "active" : "") +
+          '" data-action="select-node" data-id="' + attr(node.id) + '"><span class="list-dot" style="color:' +
+          attr(node.color || project.theme.node) + '"></span><span class="list-copy"><span class="list-name">' +
+          esc(node.text.split("\n")[0] || "空节点") + '</span><span class="list-meta">' +
+          '等待选择解锁</span></span></button>';
+      }).join("");
+      var edges = project.edges.map(function (edge, index) {
+        var from = nodeById(edge.from), to = nodeById(edge.to);
+        return '<button class="list-item ' + (ui.selectedEdgeId === edge.id ? "active" : "") +
+          '" data-action="select-edge" data-id="' + attr(edge.id) + '"><span class="list-dot"></span>' +
+          '<span class="list-copy"><span class="list-name">' + (edge.arrow ? "箭头" : "连线") + " " + (index + 1) +
+          '</span><span class="list-meta">' + esc((from ? from.text.split("\n")[0] : "?") + " → " +
+          (to ? to.text.split("\n")[0] : "?")) + '</span></span></button>';
+      }).join("");
+      return '<div class="panel-kicker">Canvas</div><div class="panel-title-row"><h2 class="panel-title">线索板</h2>' +
+        '<button class="icon-btn" data-action="add-node" title="新建节点">＋</button></div>' +
+        '<div class="section-block"><div class="section-heading"><span>节点</span><span>' + project.nodes.length + '</span></div>' +
+        '<div class="stack">' + (nodes || '<div class="empty">双击画布，创建第一个节点</div>') + '</div></div>' +
+        '<div class="section-block"><div class="section-heading"><span>连线</span><span>' + project.edges.length + '</span></div>' +
+        '<p class="hint">从任意节点边缘的小圆点拖向另一个节点，即可建立连线。</p>' +
+        '<div class="stack">' + (edges || '<div class="empty">还没有连线</div>') + '</div></div>';
+    }
+
+    function choicesPanelHtml() {
+      var moment = momentById(ui.selectedMomentId) || project.moments[0] || null;
+      if (moment && ui.selectedMomentId !== moment.id) ui.selectedMomentId = moment.id;
+      var moments = project.moments.map(function (item, index) {
+        return '<button class="list-item ' + (moment && moment.id === item.id ? "active" : "") +
+          '" data-action="select-moment" data-id="' + attr(item.id) + '"><span class="pill">' + (index + 1) + '</span>' +
+          '<span class="list-copy"><span class="list-name">' + esc(item.title) + '</span><span class="list-meta">' +
+          (item.mode === "multi" ? "多选" : "单选") + " · " + item.choiceIds.length + ' 个候选</span></span></button>';
+      }).join("");
+      var choiceRows = project.choices.map(function (choice) {
+        var included = moment && moment.choiceIds.indexOf(choice.id) >= 0;
+        return '<div class="check-item"><input type="checkbox" data-field="moment-choice" data-id="' + attr(choice.id) +
+          '" ' + (included ? "checked" : "") + " " + (!moment ? "disabled" : "") + '><button class="list-item ' +
+          (ui.selectedChoiceId === choice.id ? "active" : "") + '" data-action="select-choice" data-id="' +
+          attr(choice.id) + '"><span class="list-copy"><span class="list-name">' + esc(choice.text) +
+          '</span><span class="list-meta">' + effectCount(choice) + ' 项变化</span></span></button></div>';
+      }).join("");
+      return '<div class="panel-kicker">Sequence</div><div class="panel-title-row"><h2 class="panel-title">选择时刻</h2>' +
+        '<button class="icon-btn" data-action="add-moment" title="添加选择时刻">＋</button></div>' +
+        '<div class="section-block"><div class="section-heading"><span>步骤</span><span>' + project.moments.length + '</span></div>' +
+        '<div class="stack">' + (moments || '<div class="empty">添加一个选择时刻</div>') + '</div></div>' +
+        '<div class="section-block"><div class="section-heading"><span>本时刻显示的选择</span></div>' +
+        (moment ? '<div class="row wrap" style="margin-bottom:10px"><button class="soft-btn" data-action="inherit-choices">沿用上一步</button>' +
+          '<button class="ghost-btn danger" data-action="delete-moment">删除时刻</button></div>' : "") +
+        '<div class="stack">' + (choiceRows || '<div class="empty">还没有选择。先新建一个。</div>') + '</div>' +
+        '<button class="ghost-btn" style="width:100%;margin-top:10px" data-action="add-choice">＋ 新建选择</button></div>';
+    }
+
+    function effectCount(choice) {
+      var e = choice.effects;
+      return e.showNodes.length + e.nodeText.length + e.showCategories.length + e.categoryText.length + e.showEntries.length + e.entryText.length;
+    }
+
+    function glossarySortControlHtml(mode, action) {
+      return '<div class="sort-control" role="group" aria-label="词条排序方式">' +
+        '<button data-action="' + action + '" data-value="acquired" class="' + (mode === "acquired" ? "active" : "") +
+        '" title="最近获得的词条排在最上面">获得顺序</button>' +
+        '<button data-action="' + action + '" data-value="preset" class="' + (mode === "preset" ? "active" : "") +
+        '" title="按编辑后台设定的顺序排列">预设顺序</button></div>';
+    }
+
+    function plannedEntryAcquisitionRank(entry) {
+      for (var i = 0; i < project.moments.length; i += 1) {
+        var moment = project.moments[i];
+        var found = moment.choiceIds.some(function (choiceId) {
+          var choice = choiceById(choiceId);
+          if (!choice) return false;
+          return choice.effects.showEntries.indexOf(entry.id) >= 0 || choice.effects.entryText.some(function (change) {
+            return change.entryId === entry.id;
+          });
+        });
+        if (found) return i + 1;
+      }
+      return -1;
+    }
+
+    function sortEntriesByRank(entries, rankForEntry) {
+      return entries.map(function (entry, index) {
+        return { entry: entry, index: index, rank: rankForEntry(entry) };
+      }).sort(function (a, b) {
+        var aRank = a.rank < 0 ? -1000000 : a.rank;
+        var bRank = b.rank < 0 ? -1000000 : b.rank;
+        return bRank !== aRank ? bRank - aRank : a.index - b.index;
+      }).map(function (item) { return item.entry; });
+    }
+
+    function editorEntriesForCategory(cat) {
+      var entries = cat ? cat.entries.slice() : [];
+      if (project.glossarySortMode === "preset") return entries;
+      return sortEntriesByRank(entries, plannedEntryAcquisitionRank);
+    }
+
+    function previewEntriesForCategory(cat) {
+      var entries = cat ? cat.entries.filter(function (entry) { return preview.visibleEntries[entry.id]; }) : [];
+      if (preview.glossarySortMode === "preset") return entries;
+      return sortEntriesByRank(entries, function (entry) {
+        return preview.entryAcquiredAt[entry.id] == null ? 0 : preview.entryAcquiredAt[entry.id];
+      });
+    }
+
+    function glossaryPanelHtml() {
+      var cat = categoryById(ui.selectedCategoryId) || project.categories[0] || null;
+      if (cat && ui.selectedCategoryId !== cat.id) ui.selectedCategoryId = cat.id;
+      var categories = project.categories.map(function (item) {
+        return '<button class="list-item ' + (cat && cat.id === item.id ? "active" : "") +
+          '" data-action="select-category" data-id="' + attr(item.id) + '"><span class="list-dot"></span>' +
+          '<span class="list-copy"><span class="list-name">' + esc(item.name) + '</span><span class="list-meta">' +
+          item.entries.length + ' 个词条</span></span></button>';
+      }).join("");
+      var orderedEntries = editorEntriesForCategory(cat);
+      var entries = orderedEntries.map(function (entry) {
+        var sortable = project.glossarySortMode === "preset";
+        return '<button class="list-item ' + (sortable ? "entry-sortable " : "") + (ui.selectedEntryId === entry.id ? "active" : "") +
+          '" data-action="select-entry" data-id="' + attr(entry.id) + '"' +
+          (sortable ? ' draggable="true" data-entry-drag="true"' : "") + '><span class="list-dot"></span>' +
+          '<span class="list-copy"><span class="list-name">' + esc(entry.title) + '</span></span></button>';
+      }).join("");
+      return '<div class="panel-kicker">Lexicon</div><div class="panel-title-row"><h2 class="panel-title">词条</h2>' +
+        '<button class="icon-btn" data-action="add-category" title="添加栏目">＋</button></div>' +
+        '<div class="section-block"><div class="section-heading"><span>栏目内排序</span></div>' +
+        glossarySortControlHtml(project.glossarySortMode, "editor-glossary-sort") + '</div>' +
+        '<div class="section-block"><div class="section-heading"><span>栏目</span><span>' + project.categories.length + '</span></div>' +
+        '<div class="stack">' + (categories || '<div class="empty">添加第一个栏目</div>') + '</div></div>' +
+        '<div class="section-block"><div class="section-heading"><span>当前栏目词条</span><span>' +
+        (cat ? cat.entries.length : 0) + '</span></div><div class="stack">' +
+        (entries || '<div class="empty">当前栏目还没有词条</div>') + '</div>' +
+        (cat ? '<button class="ghost-btn" style="width:100%;margin-top:10px" data-action="add-entry">＋ 新建词条</button>' : "") + '</div>';
+    }
+
+    function appearancePanelHtml() {
+      return '<div class="panel-kicker">Appearance</div><div class="panel-title-row"><h2 class="panel-title">外观</h2></div>' +
+        '<div class="section-block"><div class="field"><label>项目名称</label><input type="text" data-field="project-name" value="' +
+        attr(project.name) + '"></div>' +
+        colorField("画布背景", "theme-background", project.theme.background) +
+        colorField("默认节点", "theme-node", project.theme.node) +
+        colorField("节点文字", "theme-nodeText", project.theme.nodeText) +
+        colorField("默认连线", "theme-line", project.theme.line) +
+        colorField("变化强调", "theme-accent", project.theme.accent) +
+        '<button class="ghost-btn" data-action="reset-theme">恢复默认配色</button></div>' +
+        '<div class="section-block"><p class="hint">全局配色是底色。单个节点和连线仍可在右侧检查器中设置自己的颜色。</p></div>' +
+        '<div class="section-block"><button class="ghost-btn danger" data-action="reset-sample">恢复示例项目</button></div>';
+    }
+
+    function colorField(label, field, value) {
+      return '<div class="field"><label>' + label + '</label><div class="row"><input type="color" data-field="' +
+        field + '" value="' + attr(value) + '"><input type="text" data-field="' + field + '" value="' +
+        attr(value) + '"></div></div>';
+    }
+
+    function inspectorHtml() {
+      if (ui.section === "choices") return choiceInspectorHtml();
+      if (ui.section === "glossary") return glossaryInspectorHtml();
+      if (ui.section === "appearance") return appearanceInspectorHtml();
+      return boardInspectorHtml();
+    }
+
+    function triggerEditorSection(cards) {
+      var content = project.choices.length ?
+        '<p class="tiny">直接在这里设置；点击选择文段可前往完整的结果映射。</p>' + cards :
+        '<div class="empty">尚未创建选择</div>';
+      return inspectorSection("选择触发关系", content);
+    }
+
+    function triggerChoiceHeader(choice) {
+      return '<button class="trigger-choice-link" data-action="jump-to-choice" data-id="' + attr(choice.id) + '">' +
+        nl(choice.text || "（空选择文段）") + '</button>';
+    }
+
+    function triggerToggle(field, choiceId, checked, label) {
+      return '<label class="trigger-toggle"><input type="checkbox" data-field="' + field + '" data-id="' +
+        attr(choiceId) + '" ' + (checked ? "checked" : "") + '><span>' + esc(label) + '</span></label>';
+    }
+
+    function nodeTriggerEditor(node) {
+      return project.choices.map(function (choice) {
+        var change = choice.effects.nodeText.find(function (item) { return item.nodeId === node.id; });
+        return '<div class="trigger-reference">' + triggerChoiceHeader(choice) + '<div class="trigger-controls">' +
+          triggerToggle("node-trigger-show", choice.id, choice.effects.showNodes.indexOf(node.id) >= 0, "触发显示") +
+          triggerToggle("node-trigger-text-toggle", choice.id, !!change, "触发修改内容") + '</div>' +
+          (change ? '<textarea data-field="node-trigger-text-value" data-id="' + attr(choice.id) +
+            '" placeholder="输入触发后显示的节点文本">' + esc(change.text) + '</textarea>' : "") + '</div>';
+      }).join("");
+    }
+
+    function entryTriggerEditor(entry) {
+      return project.choices.map(function (choice) {
+        var change = choice.effects.entryText.find(function (item) { return item.entryId === entry.id; });
+        return '<div class="trigger-reference">' + triggerChoiceHeader(choice) + '<div class="trigger-controls">' +
+          triggerToggle("entry-trigger-show", choice.id, choice.effects.showEntries.indexOf(entry.id) >= 0, "触发显示") +
+          triggerToggle("entry-trigger-text-toggle", choice.id, !!change, "触发修改内容") + '</div>' +
+          (change ? '<textarea data-field="entry-trigger-text-value" data-id="' + attr(choice.id) +
+            '" placeholder="输入触发后显示的词条正文">' + esc(change.text) + '</textarea>' : "") + '</div>';
+      }).join("");
+    }
+
+    function categoryTriggerEditor(category) {
+      return project.choices.map(function (choice) {
+        var change = choice.effects.categoryText.find(function (item) { return item.categoryId === category.id; });
+        var indirect = [];
+        category.entries.forEach(function (entry) {
+          if (choice.effects.showEntries.indexOf(entry.id) >= 0) indirect.push("随词条“" + entry.title + "”显示");
+          if (choice.effects.entryText.some(function (item) { return item.entryId === entry.id; })) {
+            indirect.push("随词条“" + entry.title + "”修改而显示");
+          }
+        });
+        var indirectHtml = indirect.length ? '<div class="trigger-tags">' + indirect.map(function (label) {
+          return '<span class="trigger-tag">间接：' + esc(label) + '</span>';
+        }).join("") + '</div>' : "";
+        return '<div class="trigger-reference">' + triggerChoiceHeader(choice) + '<div class="trigger-controls">' +
+          triggerToggle("category-trigger-show", choice.id, choice.effects.showCategories.indexOf(category.id) >= 0, "触发显示") +
+          triggerToggle("category-trigger-text-toggle", choice.id, !!change, "触发修改名称") + '</div>' +
+          (change ? '<input type="text" data-field="category-trigger-text-value" data-id="' + attr(choice.id) +
+            '" placeholder="输入触发后的栏目名称" value="' + attr(change.text) + '">' : "") + indirectHtml + '</div>';
+      }).join("");
+    }
+
+    function boardInspectorHtml() {
+      var node = nodeById(ui.selectedNodeId);
+      var edge = edgeById(ui.selectedEdgeId);
+      if (node) {
+        return '<div class="panel-kicker">Inspector</div><div class="panel-title-row"><h2 class="panel-title">节点</h2></div>' +
+          '<div class="field"><label>节点文字</label><textarea data-field="node-text">' + esc(node.text) + '</textarea></div>' +
+          '<div class="field"><label>节点颜色</label><div class="row"><input type="color" data-field="node-color" value="' +
+          attr(node.color || project.theme.node) + '"><button class="ghost-btn" data-action="node-use-default">使用默认</button></div></div>' +
+          '<p class="hint">预览中必须由某个选择解锁后才会显示。</p>' +
+          triggerEditorSection(nodeTriggerEditor(node)) +
+          '<div class="section-block"><div class="row"><button class="ghost-btn" data-action="duplicate-node">复制节点</button>' +
+          '<button class="ghost-btn danger" data-action="delete-node">删除节点</button></div></div>' +
+          '<p class="hint">位置 ' + Math.round(node.x) + ", " + Math.round(node.y) + "　尺寸 " + Math.round(node.w) + " × " + Math.round(node.h) + '</p>';
+      }
+      if (edge) {
+        return '<div class="panel-kicker">Inspector</div><div class="panel-title-row"><h2 class="panel-title">连线</h2></div>' +
+          '<div class="field"><label>起点</label><select data-field="edge-from">' + nodeOptions(edge.from) + '</select></div>' +
+          '<div class="field"><label>终点</label><select data-field="edge-to">' + nodeOptions(edge.to) + '</select></div>' +
+          '<label class="check-item"><input type="checkbox" data-field="edge-arrow" ' + (edge.arrow ? "checked" : "") +
+          '><span class="check-copy">显示箭头</span></label>' +
+          '<div class="field" style="margin-top:14px"><label>连线颜色</label><div class="row"><input type="color" data-field="edge-color" value="' +
+          attr(edge.color || project.theme.line) + '"><button class="ghost-btn" data-action="edge-use-default">使用默认</button></div></div>' +
+          '<div class="field"><label>路径弯曲</label><input type="range" min="-180" max="180" step="1" data-field="edge-curve" value="' +
+          Number(edge.curve || 0) + '"></div><button class="ghost-btn danger" data-action="delete-edge">删除连线</button>';
+      }
+      return '<div class="panel-kicker">Inspector</div><div class="panel-title-row"><h2 class="panel-title">尚未选择</h2></div>' +
+        '<div class="empty">点击节点或连线，便可在这里调整它。</div>';
+    }
+
+    function nodeOptions(selected) {
+      return project.nodes.map(function (node) {
+        return '<option value="' + attr(node.id) + '" ' + (selected === node.id ? "selected" : "") + '>' +
+          esc(node.text.split("\n")[0] || "空节点") + '</option>';
+      }).join("");
+    }
+
+    function choiceInspectorHtml() {
+      var moment = momentById(ui.selectedMomentId);
+      var choice = choiceById(ui.selectedChoiceId);
+      var momentPart = moment ?
+        '<div class="section-block"><div class="section-heading"><span>当前选择时刻</span></div>' +
+        '<div class="field"><label>名称</label><input type="text" data-field="moment-title" value="' + attr(moment.title) + '"></div>' +
+        '<div class="field"><label>中央固定文本</label><textarea data-field="moment-fixed-text" placeholder="填写该选择时刻始终显示的文字">' +
+        esc(moment.fixedText || "") + '</textarea><span class="tiny">这段文字位于选择界面中央，不属于任何一个选择。</span></div>' +
+        '<div class="field"><label>选择方式</label><select data-field="moment-mode"><option value="single" ' +
+        (moment.mode === "single" ? "selected" : "") + '>单选：触发一项后返回</option><option value="multi" ' +
+        (moment.mode === "multi" ? "selected" : "") + '>多选：确认后同时触发</option></select></div></div>' : "";
+      if (!choice) {
+        return '<div class="panel-kicker">Mapping</div><div class="panel-title-row"><h2 class="panel-title">结果映射</h2></div>' +
+          momentPart + '<div class="empty">从左侧选择一个“选择”，再为它设置结果。</div>';
+      }
+      var showNodes = project.nodes.map(function (node) {
+        return effectCheck("choice-show-node", node.id, choice.effects.showNodes.indexOf(node.id) >= 0, node.text.split("\n")[0]);
+      }).join("");
+      var nodeTexts = project.nodes.map(function (node) {
+        var item = choice.effects.nodeText.find(function (change) { return change.nodeId === node.id; });
+        return '<div class="check-item" style="display:block"><label class="row"><input type="checkbox" data-field="choice-node-text-toggle" data-id="' +
+          attr(node.id) + '" ' + (item ? "checked" : "") + '><span class="check-copy">' + esc(node.text.split("\n")[0]) +
+          '</span></label>' + (item ? '<textarea data-field="choice-node-text-value" data-id="' + attr(node.id) +
+          '" style="margin-top:7px">' + esc(item.text) + '</textarea>' : "") + '</div>';
+      }).join("");
+      var categories = project.categories.map(function (cat) {
+        return effectCheck("choice-show-category", cat.id, choice.effects.showCategories.indexOf(cat.id) >= 0, cat.name);
+      }).join("");
+      var categoryTexts = project.categories.map(function (cat) {
+        var item = choice.effects.categoryText.find(function (change) { return change.categoryId === cat.id; });
+        return '<div class="check-item" style="display:block"><label class="row"><input type="checkbox" data-field="choice-category-text-toggle" data-id="' +
+          attr(cat.id) + '" ' + (item ? "checked" : "") + '><span class="check-copy">' + esc(cat.name) +
+          '</span></label>' + (item ? '<input type="text" data-field="choice-category-text-value" data-id="' + attr(cat.id) +
+          '" style="margin-top:7px" value="' + attr(item.text) + '">' : "") + '</div>';
+      }).join("");
+      var entries = [];
+      project.categories.forEach(function (cat) {
+        cat.entries.forEach(function (entry) {
+          entries.push(effectCheck("choice-show-entry", entry.id, choice.effects.showEntries.indexOf(entry.id) >= 0, cat.name + " · " + entry.title));
+        });
+      });
+      var entryTexts = [];
+      project.categories.forEach(function (cat) {
+        cat.entries.forEach(function (entry) {
+          var item = choice.effects.entryText.find(function (change) { return change.entryId === entry.id; });
+          entryTexts.push('<div class="check-item" style="display:block"><label class="row"><input type="checkbox" data-field="choice-entry-text-toggle" data-id="' +
+            attr(entry.id) + '" ' + (item ? "checked" : "") + '><span class="check-copy">' + esc(cat.name + " · " + entry.title) +
+            '</span></label>' + (item ? '<textarea data-field="choice-entry-text-value" data-id="' + attr(entry.id) +
+            '" style="margin-top:7px">' + esc(item.text) + '</textarea>' : "") + '</div>');
+        });
+      });
+      return '<div class="panel-kicker">Mapping</div><div class="panel-title-row"><h2 class="panel-title">结果映射</h2></div>' +
+        momentPart +
+        '<div class="section-block"><div class="field"><label>选择文段</label><textarea data-field="choice-text">' +
+        esc(choice.text) + '</textarea></div><button class="ghost-btn danger" data-action="delete-choice">删除这个选择</button></div>' +
+        inspectorSection("显示新节点", showNodes || '<div class="empty">尚无节点</div>') +
+        inspectorSection("修改节点文字", nodeTexts || '<div class="empty">尚无节点</div>') +
+        inspectorSection("增加栏目", categories || '<div class="empty">尚无栏目</div>') +
+        inspectorSection("修改栏目名称", categoryTexts || '<div class="empty">尚无栏目</div>') +
+        inspectorSection("增加词条", entries.join("") || '<div class="empty">尚无词条</div>') +
+        inspectorSection("修改词条文段", entryTexts.join("") || '<div class="empty">尚无词条</div>');
+    }
+
+    function effectCheck(field, id, checked, label) {
+      return '<label class="check-item"><input type="checkbox" data-field="' + field + '" data-id="' + attr(id) + '" ' +
+        (checked ? "checked" : "") + '><span class="check-copy">' + esc(label || "未命名") + '</span></label>';
+    }
+
+    function inspectorSection(title, content) {
+      return '<div class="section-block"><div class="section-heading"><span>' + title + '</span></div><div class="stack">' + content + '</div></div>';
+    }
+
+    function glossaryInspectorHtml() {
+      var cat = categoryById(ui.selectedCategoryId);
+      var entry = entryById(ui.selectedEntryId);
+      var entryCat = entry ? categoryForEntry(entry.id) : null;
+      if (entry && entryCat && entryCat.id === ui.selectedCategoryId) {
+        var entryIndex = entryCat.entries.findIndex(function (item) { return item.id === entry.id; });
+        return '<div class="panel-kicker">Entry</div><div class="panel-title-row"><h2 class="panel-title">词条内容</h2></div>' +
+          '<div class="field"><label>标题</label><input type="text" data-field="entry-title" value="' + attr(entry.title) + '"></div>' +
+          '<div class="field"><label>正文</label><textarea data-field="entry-body" style="min-height:210px">' + esc(entry.body) + '</textarea></div>' +
+          triggerEditorSection(entryTriggerEditor(entry)) +
+          '<div class="section-block"><div class="section-heading"><span>预设顺序</span></div><div class="row">' +
+          '<button class="soft-btn" data-action="move-entry-up" ' + (entryIndex <= 0 ? "disabled" : "") + '>↑ 上移</button>' +
+          '<button class="soft-btn" data-action="move-entry-down" ' + (entryIndex >= entryCat.entries.length - 1 ? "disabled" : "") + '>↓ 下移</button></div></div>' +
+          '<div class="section-block"><button class="ghost-btn danger" data-action="delete-entry">删除词条</button></div>';
+      }
+      if (cat) {
+        return '<div class="panel-kicker">Category</div><div class="panel-title-row"><h2 class="panel-title">栏目</h2></div>' +
+          '<div class="field"><label>栏目名称</label><input type="text" data-field="category-name" value="' + attr(cat.name) + '"></div>' +
+          triggerEditorSection(categoryTriggerEditor(cat)) +
+          '<div class="section-block"><button class="ghost-btn danger" data-action="delete-category">删除栏目</button></div>';
+      }
+      return '<div class="panel-kicker">Lexicon</div><div class="panel-title-row"><h2 class="panel-title">词条属性</h2></div>' +
+        '<div class="empty">选择一个栏目或词条进行编辑。</div>';
+    }
+
+    function appearanceInspectorHtml() {
+      return '<div class="panel-kicker">Guide</div><div class="panel-title-row"><h2 class="panel-title">配色说明</h2></div>' +
+        '<p class="hint">“变化强调色”会用于新节点的发光、词条提示点、选中状态和时间轴进度。</p>' +
+        '<div class="section-block"><div style="height:120px;border-radius:12px;background:' + attr(project.theme.background) +
+        ';padding:24px"><div style="width:150px;padding:15px;border:1px solid ' + attr(project.theme.line) +
+        ';border-radius:8px;background:' + attr(project.theme.node) + ';color:' + attr(project.theme.nodeText) +
+        ';box-shadow:0 0 0 4px ' + attr(project.theme.accent) + '22">新的线索浮现</div></div></div>' +
+        '<p class="hint">建议让背景与节点保持轻微明度差异。强调色只在信息发生变化时出现，画面会更安静。</p>';
+    }
+
+    function workspaceHtml() {
+      if (ui.section === "choices") return choiceDesignerHtml();
+      if (ui.section === "glossary") return glossaryDesignerHtml();
+      return boardWorkspaceHtml();
+    }
+
+    function boardWorkspaceHtml() {
+      return '<div class="canvas-shell" id="editorCanvas" style="' + canvasGridStyle(ui.viewport) + '">' + sceneHtml(false) + '</div>' +
+        '<svg id="connectionGhost" class="hidden" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:70;pointer-events:none">' +
+        '<path id="connectionGhostPath" fill="none" stroke="' + attr(project.theme.accent) + '" stroke-width="2" stroke-dasharray="5 5"></path></svg>' +
+        '<div class="canvas-tools"><button data-action="zoom-out" title="缩小">−</button><span class="zoom-readout">' +
+        Math.round(ui.viewport.scale * 100) + '%</span><button data-action="zoom-in" title="放大">＋</button>' +
+        '<button data-action="fit-canvas" title="适合内容">适</button></div>';
+    }
+
+    function canvasGridStyle(viewport) {
+      return '--grid-size:' + (22 * viewport.scale) + 'px;--grid-x:' + viewport.x + 'px;--grid-y:' + viewport.y + 'px';
+    }
+
+    function updateCanvasGrid(canvas, viewport) {
+      if (!canvas || canvas.id !== "editorCanvas") return;
+      canvas.style.setProperty("--grid-size", (22 * viewport.scale) + "px");
+      canvas.style.setProperty("--grid-x", viewport.x + "px");
+      canvas.style.setProperty("--grid-y", viewport.y + "px");
+    }
+
+    function sceneHtml(isPreview) {
+      var viewport = isPreview ? ui.previewViewport : ui.viewport;
+      var visible = {};
+      project.nodes.forEach(function (node) {
+        if (!isPreview || preview.visibleNodes[node.id]) visible[node.id] = true;
+      });
+      var edges = project.edges.filter(function (edge) {
+        return visible[edge.from] && visible[edge.to];
+      }).map(function (edge) { return edgeSvg(edge, isPreview); }).join("");
+      var nodes = project.nodes.filter(function (node) { return visible[node.id]; }).map(function (node) {
+        return nodeHtml(node, isPreview);
+      }).join("");
+      return '<div class="scene" id="' + (isPreview ? "previewScene" : "editorScene") + '" style="transform:translate(' +
+        viewport.x + 'px,' + viewport.y + 'px) scale(' + viewport.scale + ')">' +
+        '<svg class="edge-layer" viewBox="0 0 1 1" style="pointer-events:auto">' + edges + '</svg>' + nodes + '</div>';
+    }
+
+    function edgeGeometry(edge) {
+      var a = nodeById(edge.from), b = nodeById(edge.to);
+      if (!a || !b) return null;
+      var ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+      var bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      var dx = bc.x - ac.x, dy = bc.y - ac.y;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var bend = Number(edge.curve || 0);
+      var control = { x: (ac.x + bc.x) / 2 - dy / len * bend, y: (ac.y + bc.y) / 2 + dx / len * bend };
+      var start = rectPort(a, control);
+      var end = rectPort(b, control);
+      return { start: start, end: end, control: control };
+    }
+
+    function rectPort(node, toward) {
+      var cx = node.x + node.w / 2, cy = node.y + node.h / 2;
+      var dx = toward.x - cx, dy = toward.y - cy;
+      if (!dx && !dy) return { x: cx, y: cy };
+      var sx = dx ? (node.w / 2) / Math.abs(dx) : Infinity;
+      var sy = dy ? (node.h / 2) / Math.abs(dy) : Infinity;
+      var scale = Math.min(sx, sy);
+      return { x: cx + dx * scale, y: cy + dy * scale };
+    }
+
+    function edgeSvg(edge, isPreview) {
+      var g = edgeGeometry(edge);
+      if (!g) return "";
+      var color = edge.color || project.theme.line;
+      var d = "M " + g.start.x + " " + g.start.y + " Q " + g.control.x + " " + g.control.y + " " + g.end.x + " " + g.end.y;
+      var marker = "arrow-" + edge.id + (isPreview ? "-p" : "-e");
+      return '<defs><marker id="' + attr(marker) + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+        '<path d="M 0 0 L 10 5 L 0 10 z" fill="' + attr(color) + '"></path></marker></defs>' +
+        (!isPreview ? '<path class="edge-hit" data-action="select-edge" data-id="' + attr(edge.id) + '" d="' + d + '"></path>' : "") +
+        '<path class="edge-path ' + (!isPreview && ui.selectedEdgeId === edge.id ? "selected" : "") + '" d="' + d + '" stroke="' +
+        attr(color) + '" ' + (edge.arrow ? 'marker-end="url(#' + attr(marker) + ')"' : "") + '></path>';
+    }
+
+    function nodeHtml(node, isPreview) {
+      var text = isPreview && preview.nodeText[node.id] != null ? preview.nodeText[node.id] : node.text;
+      var classes = "node-card " + (isPreview ? "preview-node " : "") +
+        (!isPreview && ui.selectedNodeId === node.id ? "selected " : "") +
+        (isPreview && preview.highlights[node.id] ? "changed " : "");
+      var updateAction = isPreview && preview.highlights[node.id] ? ' data-action="preview-node-update" data-id="' + attr(node.id) + '"' : "";
+      var base = '<div class="' + classes + '" data-node-id="' + attr(node.id) + '"' + updateAction + ' style="left:' + node.x + "px;top:" + node.y +
+        "px;width:" + node.w + "px;height:" + node.h + "px;background:" + attr(node.color || project.theme.node) +
+        ";color:" + attr(project.theme.nodeText) + '"><span class="node-status"></span><span class="node-copy">' + nl(text) + '</span>';
+      if (!isPreview) {
+        base += '<span class="port n" data-port="n"></span><span class="port e" data-port="e"></span>' +
+          '<span class="port s" data-port="s"></span><span class="port w" data-port="w"></span><span class="resize-handle"></span>';
+      }
+      return base + '</div>';
+    }
+
+    function timelineHtml() {
+      return '<div class="timeline"><div class="timeline-label"><strong>展开</strong><span>时间轴</span></div>' +
+        '<div class="timeline-track">' + project.moments.map(function (moment, index) {
+          return '<button draggable="true" class="moment-card ' + (ui.selectedMomentId === moment.id ? "active" : "") +
+            '" data-action="select-moment" data-id="' + attr(moment.id) + '"><span class="moment-index">选择时刻 ' +
+            String(index + 1).padStart(2, "0") + '</span><div class="moment-name">' + esc(moment.title) +
+            '</div><div class="moment-meta">' + (moment.mode === "multi" ? "多选" : "单选") + " · " +
+            moment.choiceIds.length + ' 项候选</div></button>';
+        }).join("") + '</div><button class="icon-btn timeline-add" data-action="add-moment">＋</button></div>';
+    }
+
+    function choiceDesignerHtml() {
+      var moment = momentById(ui.selectedMomentId) || project.moments[0];
+      if (!moment) {
+        return '<div class="choice-designer"><div class="choice-stage"><div class="empty">添加第一个选择时刻</div></div></div>';
+      }
+      var choices = moment.choiceIds.map(choiceById).filter(Boolean);
+      return '<div class="choice-designer"><div class="choice-stage"><div class="stage-eyebrow">选择时刻 · ' +
+        (moment.mode === "multi" ? "可多选" : "选择其一") + '</div><h2 class="stage-title">' + esc(moment.title) +
+        '</h2><div class="stage-fixed-text ' + (moment.fixedText ? "" : "empty") + '">' +
+        (moment.fixedText ? nl(moment.fixedText) : "在右侧填写中央固定文本") + '</div><div class="choice-cards">' + choices.map(function (choice) {
+          return '<button class="choice-card ' + (ui.selectedChoiceId === choice.id ? "active" : "") +
+            '" data-action="select-choice" data-id="' + attr(choice.id) + '">' + nl(choice.text) + '</button>';
+        }).join("") + '</div><div class="stage-note">预览时，已经触发过的选择会自动消失</div></div></div>';
+    }
+
+    function glossaryDesignerHtml() {
+      var cat = categoryById(ui.selectedCategoryId) || project.categories[0];
+      var orderedEntries = editorEntriesForCategory(cat);
+      var entry = cat ? (cat.entries.find(function (item) { return item.id === ui.selectedEntryId; }) || orderedEntries[0]) : null;
+      return '<div class="glossary-designer"><div class="glossary-sheet"><div class="glossary-head"><h2>词条</h2>' +
+        '<span>编辑模式 · 隐藏内容也会显示</span>' + glossarySortControlHtml(project.glossarySortMode, "editor-glossary-sort") + '</div>' +
+        '<div class="glossary-sort-note">' + (project.glossarySortMode === "preset" ? "拖动词条或使用右侧按钮调整预设顺序" : "按词条最早可获得的步骤预览，越晚获得越靠上") + '</div><div class="category-tabs">' +
+        project.categories.map(function (item) {
+          return '<button class="category-tab ' + (cat && cat.id === item.id ? "active" : "") +
+            '" data-action="select-category" data-id="' + attr(item.id) + '">' + esc(item.name) + '</button>';
+        }).join("") + '</div>' +
+        (cat ? '<div class="entry-layout"><nav class="entry-nav">' + orderedEntries.map(function (item) {
+          var sortable = project.glossarySortMode === "preset";
+          return '<button class="' + (sortable ? "entry-sortable " : "") + (entry && entry.id === item.id ? "active" : "") +
+            '" data-action="select-entry" data-id="' + attr(item.id) + '"' +
+            (sortable ? ' draggable="true" data-entry-drag="true"' : "") + '>' + esc(item.title) + '</button>';
+        }).join("") + '</nav><article class="entry-article">' +
+        (entry ? '<h3>' + esc(entry.title) + '</h3><p>' + esc(entry.body) + '</p>' : '<div class="empty">当前栏目没有词条</div>') +
+        '</article></div>' : '<div class="empty" style="margin-top:28px">尚未创建栏目</div>') + '</div></div>';
+    }
+
+    function previewHtml() {
+      return '<main class="preview-layout"><div class="preview-top"><button data-action="preview-view" data-value="glossary" class="' +
+        (preview.view === "glossary" ? "active" : "") + '">词条' + (preview.viewUpdates.glossary ? '<span class="new-dot"></span>' : "") +
+        '</button><button data-action="preview-view" data-value="board" class="' +
+        (preview.view === "board" ? "active" : "") + '">线索板' + (preview.viewUpdates.board ? '<span class="new-dot"></span>' : "") + '</button></div>' +
+        (preview.view === "board" ? '<div class="preview-board" id="previewCanvas">' + sceneHtml(true) + '</div>' : previewGlossaryHtml()) +
+        '<div class="preview-bottom"><button class="ghost-btn preview-back-btn" data-action="preview-back" ' +
+        (previewHistory.length ? "" : "disabled") + '>返回上一步</button><div class="preview-progress">' + previewProgressHtml() + '</div>' +
+        '<button class="next-btn" data-action="preview-next">' + (preview.momentIndex >= project.moments.length ? "已经结束" : "下一步") + '</button></div>' +
+        (preview.choiceOpen ? choiceOverlayHtml() : "") + '</main>';
+    }
+
+    function previewProgressHtml() {
+      if (!project.moments.length) return '<span class="tiny">尚未设置选择时刻</span>';
+      return project.moments.map(function (_, index) {
+        var cls = index < preview.momentIndex ? "done" : (index === preview.momentIndex ? "current" : "");
+        return '<span class="progress-step ' + cls + '"></span>';
+      }).join("");
+    }
+
+    function previewGlossaryHtml() {
+      var cats = project.categories.filter(function (cat) { return preview.visibleCategories[cat.id]; });
+      var selected = cats.find(function (cat) { return cat.id === ui.selectedCategoryId; }) || cats[0];
+      if (selected) ui.selectedCategoryId = selected.id;
+      var entries = previewEntriesForCategory(selected);
+      return '<div class="preview-glossary"><div class="preview-glossary-inner"><div class="glossary-toolbar">' +
+        glossarySortControlHtml(preview.glossarySortMode, "preview-glossary-sort") + '</div><div class="category-tabs">' +
+        cats.map(function (cat) {
+          var categoryName = preview.categoryText[cat.id] != null ? preview.categoryText[cat.id] : cat.name;
+          return '<button class="category-tab ' + (selected && selected.id === cat.id ? "active" : "") +
+            '" data-action="preview-category" data-id="' + attr(cat.id) + '">' + esc(categoryName) +
+            categoryHasHighlight(cat) + '</button>';
+        }).join("") + '</div>' +
+        (entries.length ? entries.map(function (entry) {
+          var body = preview.entryText[entry.id] != null ? preview.entryText[entry.id] : entry.body;
+          var updated = !!preview.entryHighlights[entry.id];
+          return '<article class="preview-entry ' + (updated ? "updated" : "") + '"' +
+            (updated ? ' data-action="preview-entry-update" data-id="' + attr(entry.id) + '"' : "") + '><h3>' + esc(entry.title) +
+            (preview.entryHighlights[entry.id] ? '<span class="new-dot"></span>' : "") + '</h3><p>' + esc(body) + '</p></article>';
+        }).join("") : '<div class="empty" style="max-width:520px;margin:60px auto">这个栏目中还没有可见词条。</div>') +
+        '</div></div>';
+    }
+
+    function categoryHasHighlight(cat) {
+      var has = preview.categoryHighlights[cat.id] || cat.entries.some(function (entry) { return preview.entryHighlights[entry.id]; });
+      return has ? '<span class="new-dot"></span>' : "";
+    }
+
+    function availableChoices(moment) {
+      return moment.choiceIds.map(choiceById).filter(function (choice) {
+        return choice && !preview.triggered[choice.id];
+      });
+    }
+
+    function choiceOverlayHtml() {
+      var moment = project.moments[preview.momentIndex];
+      if (!moment) return "";
+      var choices = availableChoices(moment);
+      return '<section class="choice-overlay"><div class="choice-overlay-content"><div class="overlay-kicker">选择时刻 ' +
+        String(preview.momentIndex + 1).padStart(2, "0") + '</div><h2 class="overlay-title">' + esc(moment.title) + '</h2>' +
+        '<div class="overlay-fixed-text">' + (moment.fixedText ? nl(moment.fixedText) : "&nbsp;") + '</div>' +
+        (choices.length ? '<div class="overlay-choices">' + choices.map(function (choice) {
+          return '<button class="overlay-choice ' + (preview.multiSelected[choice.id] ? "selected" : "") +
+            '" data-action="preview-choice" data-id="' + attr(choice.id) + '">' + nl(choice.text) + '</button>';
+        }).join("") + '</div>' : '<div class="overlay-empty">这一时刻设置的选择均已触发。</div>') +
+        '<div class="overlay-actions">' +
+        (moment.mode === "multi" && choices.length ? '<button class="solid-btn" data-action="confirm-multi">确认选择</button>' : "") +
+        (!choices.length ? '<button class="solid-btn" data-action="skip-empty">继续</button>' : "") +
+        '<button class="ghost-btn" data-action="preview-back" ' + (previewHistory.length ? "" : "disabled") +
+        '>返回上一步</button></div></div></section>';
+    }
+
+    function handleClick(event) {
+      var target = event.target.closest("[data-action]");
+      if (!target) return;
+      var action = target.dataset.action;
+      var id = target.dataset.id;
+      var editOnlyActions = [
+        "undo", "redo", "add-node", "duplicate-node", "delete-node", "delete-edge",
+        "node-use-default", "edge-use-default", "add-moment", "delete-moment", "inherit-choices",
+        "add-choice", "delete-choice", "editor-glossary-sort", "add-category", "add-entry",
+        "delete-entry", "move-entry-up", "move-entry-down", "delete-category", "reset-theme", "reset-sample"
+      ];
+      if (!canModifyProject() && editOnlyActions.indexOf(action) >= 0) {
+        toast("当前项目为只读状态"); return;
+      }
+      if (action === "mode-edit") {
+        if (READ_ONLY_EXPORT) return;
+        ui.mode = "edit"; preview.choiceOpen = false; render(); return;
+      }
+      if (action === "mode-preview") {
+        if (READ_ONLY_EXPORT) return;
+        var previewStartIndex = project.moments.findIndex(function (moment) { return moment.id === ui.selectedMomentId; });
+        if (previewStartIndex < 0) previewStartIndex = 0;
+        ui.mode = "preview"; preview = makePreviewState(previewStartIndex); previewHistory = []; fitPreview(); render(); return;
+      }
+      if (action === "nav") {
+        ui.section = target.dataset.value;
+        if (ui.section === "choices" && !ui.selectedMomentId && project.moments[0]) ui.selectedMomentId = project.moments[0].id;
+        render(); return;
+      }
+      if (action === "undo") { undo(); return; }
+      if (action === "redo") { redo(); return; }
+      if (action === "add-node") { addNode(); return; }
+      if (action === "select-node") {
+        ui.selectedNodeId = id; ui.selectedEdgeId = null; ui.section = "board"; render(); return;
+      }
+      if (action === "select-edge") {
+        ui.selectedEdgeId = id; ui.selectedNodeId = null; ui.section = "board"; render(); return;
+      }
+      if (action === "duplicate-node") { duplicateNode(); return; }
+      if (action === "delete-node") { deleteNode(); return; }
+      if (action === "delete-edge") { deleteEdge(); return; }
+      if (action === "node-use-default") {
+        var node = nodeById(ui.selectedNodeId); if (node) mutate(function () { node.color = ""; }); return;
+      }
+      if (action === "edge-use-default") {
+        var edge = edgeById(ui.selectedEdgeId); if (edge) mutate(function () { edge.color = ""; }); return;
+      }
+      if (action === "zoom-in") { ui.viewport.scale = Math.min(1.8, ui.viewport.scale + .1); render(); return; }
+      if (action === "zoom-out") { ui.viewport.scale = Math.max(.25, ui.viewport.scale - .1); render(); return; }
+      if (action === "fit-canvas") { fitEditor(); render(); return; }
+      if (action === "select-moment") {
+        ui.selectedMomentId = id; ui.section = "choices"; render(); return;
+      }
+      if (action === "add-moment") { addMoment(); return; }
+      if (action === "delete-moment") { deleteMoment(); return; }
+      if (action === "inherit-choices") { inheritChoices(); return; }
+      if (action === "add-choice") { addChoice(); return; }
+      if (action === "select-choice") { ui.selectedChoiceId = id; ui.section = "choices"; render(); return; }
+      if (action === "jump-to-choice") {
+        var referencedChoice = choiceById(id); if (!referencedChoice) return;
+        var currentMoment = momentById(ui.selectedMomentId);
+        if (!currentMoment || currentMoment.choiceIds.indexOf(id) < 0) {
+          var containingMoment = project.moments.find(function (moment) { return moment.choiceIds.indexOf(id) >= 0; });
+          if (containingMoment) ui.selectedMomentId = containingMoment.id;
+        }
+        ui.selectedChoiceId = id; ui.section = "choices"; render(); return;
+      }
+      if (action === "delete-choice") { deleteChoice(); return; }
+      if (action === "editor-glossary-sort") {
+        var editorSortMode = target.dataset.value === "preset" ? "preset" : "acquired";
+        if (project.glossarySortMode !== editorSortMode) {
+          mutate(function () { project.glossarySortMode = editorSortMode; },
+            editorSortMode === "preset" ? "已切换为预设顺序" : "已切换为获得顺序");
+        }
+        return;
+      }
+      if (action === "add-category") { addCategory(); return; }
+      if (action === "select-category") {
+        ui.selectedCategoryId = id; ui.selectedEntryId = null; ui.section = "glossary"; render(); return;
+      }
+      if (action === "add-entry") { addEntry(); return; }
+      if (action === "select-entry") {
+        ui.selectedEntryId = id; var cat = categoryForEntry(id); if (cat) ui.selectedCategoryId = cat.id;
+        ui.section = "glossary"; render(); return;
+      }
+      if (action === "delete-entry") { deleteEntry(); return; }
+      if (action === "move-entry-up") { moveEntry(-1); return; }
+      if (action === "move-entry-down") { moveEntry(1); return; }
+      if (action === "delete-category") { deleteCategory(); return; }
+      if (action === "reset-theme") { resetTheme(); return; }
+      if (action === "reset-sample") {
+        openConfirm("恢复示例项目？", "当前项目会被示例内容覆盖。建议先导出HTML备份。", function () {
+          checkpoint(); project = defaultProject(); preview = makePreviewState(); saveProject(); render(); toast("已恢复示例项目");
+        }); return;
+      }
+      if (action === "export-html") { exportEditableHtml(); return; }
+      if (action === "export-preview") { exportReadOnlyPreview(); return; }
+      if (action === "help") { showHelp(); return; }
+      if (action === "preview-view") {
+        var nextPreviewView = target.dataset.value;
+        var samePreviewView = preview.view === nextPreviewView;
+        preview.view = nextPreviewView;
+        preview.viewUpdates[preview.view] = false;
+        if (samePreviewView && preview.view === "board") preview.highlights = {};
+        render(); return;
+      }
+      if (action === "preview-category") {
+        var samePreviewCategory = ui.selectedCategoryId === id;
+        ui.selectedCategoryId = id;
+        if (samePreviewCategory) {
+          var cat2 = categoryById(id);
+          if (cat2) cat2.entries.forEach(function (entry) { delete preview.entryHighlights[entry.id]; });
+          delete preview.categoryHighlights[id];
+        }
+        preview.viewUpdates.glossary = false;
+        render(); return;
+      }
+      if (action === "preview-entry-update") {
+        delete preview.entryHighlights[id];
+        preview.viewUpdates.glossary = false;
+        render(); return;
+      }
+      if (action === "preview-node-update") {
+        delete preview.highlights[id];
+        preview.viewUpdates.board = false;
+        render(); return;
+      }
+      if (action === "preview-glossary-sort") {
+        preview.glossarySortMode = target.dataset.value === "preset" ? "preset" : "acquired";
+        render(); return;
+      }
+      if (action === "preview-next") {
+        if (preview.momentIndex >= project.moments.length) { toast("已经到达线索板结尾"); return; }
+        pushPreviewHistory();
+        preview.choiceOpen = true; preview.multiSelected = {}; render();
+        playInformationReveal(".choice-overlay", "choice-interface-reveal"); return;
+      }
+      if (action === "preview-back") { restorePreviousPreview(); return; }
+      if (action === "preview-choice") { choosePreview(id); return; }
+      if (action === "confirm-multi") { confirmMulti(); return; }
+      if (action === "skip-empty") { finishMoment([]); return; }
+      if (action === "preview-reset") {
+        preview = makePreviewState(preview.startMomentIndex); previewHistory = []; fitPreview(); render(); toast("已从预览起点重新开始"); return;
+      }
+      if (action === "modal-cancel") { closeModal(); return; }
+      if (action === "modal-confirm") {
+        var fn = pendingModalAction; closeModal(); if (fn) fn(); return;
+      }
+    }
+
+    function handleChange(event) {
+      var field = event.target.dataset.field;
+      if (!field) return;
+      if (!canModifyProject()) { toast("当前项目为只读状态"); render(); return; }
+      if (event.target.dataset.liveDirty === "true") {
+        delete event.target.dataset.liveDirty;
+        saveProject();
+        render();
+        return;
+      }
+      var value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+      var id = event.target.dataset.id;
+      var mappingChoice = choiceById(id);
+      var node = nodeById(ui.selectedNodeId);
+      var edge = edgeById(ui.selectedEdgeId);
+      var moment = momentById(ui.selectedMomentId);
+      var choice = choiceById(ui.selectedChoiceId);
+      var cat = categoryById(ui.selectedCategoryId);
+      var entry = entryById(ui.selectedEntryId);
+      if (field === "node-text" && node) mutate(function () { node.text = value; });
+      else if (field === "node-color" && node) mutate(function () { node.color = value; });
+      else if (field === "edge-from" && edge) mutate(function () { edge.from = value; });
+      else if (field === "edge-to" && edge) mutate(function () { edge.to = value; });
+      else if (field === "edge-arrow" && edge) mutate(function () { edge.arrow = value; });
+      else if (field === "edge-color" && edge) mutate(function () { edge.color = value; });
+      else if (field === "edge-curve" && edge) mutate(function () { edge.curve = Number(value); });
+      else if (field === "moment-title" && moment) mutate(function () { moment.title = value; });
+      else if (field === "moment-fixed-text" && moment) mutate(function () { moment.fixedText = value; });
+      else if (field === "moment-mode" && moment) mutate(function () { moment.mode = value; });
+      else if (field === "moment-choice" && moment) mutate(function () {
+        if (value && moment.choiceIds.indexOf(id) < 0) moment.choiceIds.push(id);
+        if (!value) moment.choiceIds = moment.choiceIds.filter(function (item) { return item !== id; });
+      });
+      else if (field === "choice-text" && choice) mutate(function () { choice.text = value; });
+      else if (field === "choice-show-node" && choice) toggleEffect(choice.effects.showNodes, id, value);
+      else if (field === "choice-show-category" && choice) toggleEffect(choice.effects.showCategories, id, value);
+      else if (field === "choice-show-entry" && choice) toggleEffect(choice.effects.showEntries, id, value);
+      else if (field === "choice-node-text-toggle" && choice) toggleTextEffect(choice.effects.nodeText, "nodeId", id, value, nodeById(id));
+      else if (field === "choice-node-text-value" && choice) updateTextEffect(choice.effects.nodeText, "nodeId", id, value);
+      else if (field === "choice-category-text-toggle" && choice) {
+        var categorySource = categoryById(id);
+        toggleTextEffect(choice.effects.categoryText, "categoryId", id, value, categorySource ? { text: categorySource.name } : null);
+      }
+      else if (field === "choice-category-text-value" && choice) updateTextEffect(choice.effects.categoryText, "categoryId", id, value);
+      else if (field === "choice-entry-text-toggle" && choice) toggleTextEffect(choice.effects.entryText, "entryId", id, value, entryById(id));
+      else if (field === "choice-entry-text-value" && choice) updateTextEffect(choice.effects.entryText, "entryId", id, value);
+      else if (field === "node-trigger-show" && node && mappingChoice) setChoiceArrayEffect(mappingChoice, "showNodes", node.id, value);
+      else if (field === "node-trigger-text-toggle" && node && mappingChoice) {
+        setChoiceTextEffect(mappingChoice, "nodeText", "nodeId", node.id, value, node.text);
+      }
+      else if (field === "node-trigger-text-value" && node && mappingChoice) {
+        updateChoiceTextEffect(mappingChoice, "nodeText", "nodeId", node.id, value);
+      }
+      else if (field === "category-trigger-show" && cat && mappingChoice) setChoiceArrayEffect(mappingChoice, "showCategories", cat.id, value);
+      else if (field === "category-trigger-text-toggle" && cat && mappingChoice) {
+        setChoiceTextEffect(mappingChoice, "categoryText", "categoryId", cat.id, value, cat.name);
+      }
+      else if (field === "category-trigger-text-value" && cat && mappingChoice) {
+        updateChoiceTextEffect(mappingChoice, "categoryText", "categoryId", cat.id, value);
+      }
+      else if (field === "entry-trigger-show" && entry && mappingChoice) setChoiceArrayEffect(mappingChoice, "showEntries", entry.id, value);
+      else if (field === "entry-trigger-text-toggle" && entry && mappingChoice) {
+        setChoiceTextEffect(mappingChoice, "entryText", "entryId", entry.id, value, entry.body);
+      }
+      else if (field === "entry-trigger-text-value" && entry && mappingChoice) {
+        updateChoiceTextEffect(mappingChoice, "entryText", "entryId", entry.id, value);
+      }
+      else if (field === "category-name" && cat) mutate(function () { cat.name = value; });
+      else if (field === "entry-title" && entry) mutate(function () { entry.title = value; });
+      else if (field === "entry-body" && entry) mutate(function () { entry.body = value; });
+      else if (field === "project-name") mutate(function () { project.name = value; });
+      else if (field.indexOf("theme-") === 0) {
+        var key = field.slice(6); mutate(function () { project.theme[key] = value; });
+      }
+    }
+
+    function handleInput(event) {
+      var field = event.target.dataset.field;
+      var liveFields = [
+        "node-text", "moment-title", "moment-fixed-text", "choice-text", "choice-node-text-value",
+        "choice-category-text-value", "choice-entry-text-value", "node-trigger-text-value",
+        "category-trigger-text-value", "entry-trigger-text-value", "category-name", "entry-title", "entry-body", "project-name"
+      ];
+      if (liveFields.indexOf(field) < 0) return;
+      if (!canModifyProject()) return;
+      if (event.target.dataset.liveDirty !== "true") {
+        checkpoint();
+        event.target.dataset.liveDirty = "true";
+      }
+      var value = event.target.value;
+      var id = event.target.dataset.id;
+      var mappingChoice = choiceById(id);
+      var node = nodeById(ui.selectedNodeId);
+      var moment = momentById(ui.selectedMomentId);
+      var choice = choiceById(ui.selectedChoiceId);
+      var cat = categoryById(ui.selectedCategoryId);
+      var entry = entryById(ui.selectedEntryId);
+      if (field === "node-text" && node) {
+        node.text = value;
+        var copy = document.querySelector('.node-card[data-node-id="' + node.id + '"] .node-copy');
+        if (copy) copy.textContent = value;
+      } else if (field === "moment-title" && moment) {
+        moment.title = value;
+      } else if (field === "moment-fixed-text" && moment) {
+        moment.fixedText = value;
+      } else if (field === "choice-text" && choice) {
+        choice.text = value;
+      } else if (field === "choice-node-text-value" && choice) {
+        var nodeChange = choice.effects.nodeText.find(function (change) { return change.nodeId === id; });
+        if (nodeChange) nodeChange.text = value;
+      } else if (field === "choice-category-text-value" && choice) {
+        var categoryChange = choice.effects.categoryText.find(function (change) { return change.categoryId === id; });
+        if (categoryChange) categoryChange.text = value;
+      } else if (field === "choice-entry-text-value" && choice) {
+        var entryChange = choice.effects.entryText.find(function (change) { return change.entryId === id; });
+        if (entryChange) entryChange.text = value;
+      } else if (field === "node-trigger-text-value" && node && mappingChoice) {
+        var directNodeChange = mappingChoice.effects.nodeText.find(function (change) { return change.nodeId === node.id; });
+        if (directNodeChange) directNodeChange.text = value;
+      } else if (field === "category-trigger-text-value" && cat && mappingChoice) {
+        var directCategoryChange = mappingChoice.effects.categoryText.find(function (change) { return change.categoryId === cat.id; });
+        if (directCategoryChange) directCategoryChange.text = value;
+      } else if (field === "entry-trigger-text-value" && entry && mappingChoice) {
+        var directEntryChange = mappingChoice.effects.entryText.find(function (change) { return change.entryId === entry.id; });
+        if (directEntryChange) directEntryChange.text = value;
+      } else if (field === "category-name" && cat) {
+        cat.name = value;
+      } else if (field === "entry-title" && entry) {
+        entry.title = value;
+      } else if (field === "entry-body" && entry) {
+        entry.body = value;
+      } else if (field === "project-name") {
+        project.name = value;
+        var sub = document.querySelector(".brand-sub");
+        if (sub) sub.textContent = value;
+      }
+      saveProject();
+    }
+
+    function toggleEffect(list, id, enabled) {
+      var choice = choiceById(ui.selectedChoiceId);
+      if (!choice) return;
+      mutate(function () {
+        if (enabled && list.indexOf(id) < 0) list.push(id);
+        if (!enabled) {
+          var next = list.filter(function (item) { return item !== id; });
+          Object.keys(choice.effects).forEach(function (key) { if (choice.effects[key] === list) choice.effects[key] = next; });
+        }
+      });
+    }
+
+    function toggleTextEffect(list, idKey, id, enabled, source) {
+      mutate(function () {
+        var index = list.findIndex(function (item) { return item[idKey] === id; });
+        if (enabled && index < 0) {
+          var obj = {}; obj[idKey] = id; obj.text = source ? (source.text || source.body || "") : "";
+          list.push(obj);
+        }
+        if (!enabled && index >= 0) list.splice(index, 1);
+      });
+    }
+
+    function updateTextEffect(list, idKey, id, text) {
+      var item = list.find(function (change) { return change[idKey] === id; });
+      if (item) mutate(function () { item.text = text; });
+    }
+
+    function setChoiceArrayEffect(choice, effectKey, targetId, enabled) {
+      if (!choice) return;
+      mutate(function () {
+        var list = choice.effects[effectKey];
+        if (enabled && list.indexOf(targetId) < 0) list.push(targetId);
+        if (!enabled) choice.effects[effectKey] = list.filter(function (item) { return item !== targetId; });
+      });
+    }
+
+    function setChoiceTextEffect(choice, effectKey, idKey, targetId, enabled, defaultText) {
+      if (!choice) return;
+      mutate(function () {
+        var list = choice.effects[effectKey];
+        var index = list.findIndex(function (item) { return item[idKey] === targetId; });
+        if (enabled && index < 0) {
+          var change = {}; change[idKey] = targetId; change.text = defaultText || ""; list.push(change);
+        }
+        if (!enabled && index >= 0) list.splice(index, 1);
+      });
+    }
+
+    function updateChoiceTextEffect(choice, effectKey, idKey, targetId, text) {
+      if (!choice) return;
+      var item = choice.effects[effectKey].find(function (change) { return change[idKey] === targetId; });
+      if (item) mutate(function () { item.text = text; });
+    }
+
+    function addNode(at) {
+      var pos = at || screenCenterToScene();
+      var node = { id: uid("n"), x: pos.x, y: pos.y, w: 230, h: 105, text: "新的线索", color: "", initial: false };
+      mutate(function () { project.nodes.push(node); ui.selectedNodeId = node.id; ui.selectedEdgeId = null; ui.section = "board"; }, "已创建节点");
+    }
+
+    function screenCenterToScene() {
+      var shell = document.getElementById("editorCanvas");
+      if (!shell) return { x: 500, y: 300 };
+      var rect = shell.getBoundingClientRect();
+      return {
+        x: (rect.width / 2 - ui.viewport.x) / ui.viewport.scale - 115,
+        y: (rect.height / 2 - ui.viewport.y) / ui.viewport.scale - 52
+      };
+    }
+
+    function duplicateNode() {
+      var node = nodeById(ui.selectedNodeId); if (!node) return;
+      var copy = clone(node); copy.id = uid("n"); copy.x += 34; copy.y += 34; copy.text += "\n（副本）";
+      mutate(function () { project.nodes.push(copy); ui.selectedNodeId = copy.id; }, "已复制节点");
+    }
+
+    function deleteNode() {
+      var id = ui.selectedNodeId; if (!id) return;
+      openConfirm("删除这个节点？", "与它相连的连线，以及选择中引用它的结果，也会一并移除。", function () {
+        mutate(function () {
+          project.nodes = project.nodes.filter(function (node) { return node.id !== id; });
+          project.edges = project.edges.filter(function (edge) { return edge.from !== id && edge.to !== id; });
+          project.choices.forEach(function (choice) {
+            choice.effects.showNodes = choice.effects.showNodes.filter(function (item) { return item !== id; });
+            choice.effects.nodeText = choice.effects.nodeText.filter(function (item) { return item.nodeId !== id; });
+          });
+          ui.selectedNodeId = project.nodes[0] ? project.nodes[0].id : null;
+        }, "节点已删除");
+      });
+    }
+
+    function deleteEdge() {
+      var id = ui.selectedEdgeId; if (!id) return;
+      mutate(function () {
+        project.edges = project.edges.filter(function (edge) { return edge.id !== id; });
+        ui.selectedEdgeId = null;
+      }, "连线已删除");
+    }
+
+    function addMoment() {
+      var moment = { id: uid("m"), title: "新的选择时刻", fixedText: "", mode: "single", choiceIds: [] };
+      mutate(function () { project.moments.push(moment); ui.selectedMomentId = moment.id; ui.section = "choices"; }, "已添加选择时刻");
+    }
+
+    function deleteMoment() {
+      var id = ui.selectedMomentId; if (!id) return;
+      openConfirm("删除这个选择时刻？", "选择本身不会删除，仍会保留在选择库中。", function () {
+        mutate(function () {
+          project.moments = project.moments.filter(function (moment) { return moment.id !== id; });
+          ui.selectedMomentId = project.moments[0] ? project.moments[0].id : null;
+        }, "选择时刻已删除");
+      });
+    }
+
+    function inheritChoices() {
+      var index = project.moments.findIndex(function (moment) { return moment.id === ui.selectedMomentId; });
+      if (index <= 0) { toast("这是第一个选择时刻"); return; }
+      mutate(function () {
+        project.moments[index].choiceIds = project.moments[index - 1].choiceIds.slice();
+      }, "已沿用上一步候选");
+    }
+
+    function addChoice() {
+      var choice = { id: uid("c"), text: "写下一个可以被选择的文段", effects: baseEffects() };
+      mutate(function () {
+        project.choices.push(choice);
+        ui.selectedChoiceId = choice.id;
+        var moment = momentById(ui.selectedMomentId);
+        if (moment) moment.choiceIds.push(choice.id);
+      }, "已创建选择");
+    }
+
+    function deleteChoice() {
+      var id = ui.selectedChoiceId; if (!id) return;
+      openConfirm("删除这个选择？", "它将从所有选择时刻中消失。已经设置的结果也会删除。", function () {
+        mutate(function () {
+          project.choices = project.choices.filter(function (choice) { return choice.id !== id; });
+          project.moments.forEach(function (moment) {
+            moment.choiceIds = moment.choiceIds.filter(function (choiceId) { return choiceId !== id; });
+          });
+          ui.selectedChoiceId = project.choices[0] ? project.choices[0].id : null;
+        }, "选择已删除");
+      });
+    }
+
+    function addCategory() {
+      var cat = { id: uid("cat"), name: "新栏目", initial: false, entries: [] };
+      mutate(function () {
+        project.categories.push(cat); ui.selectedCategoryId = cat.id; ui.selectedEntryId = null; ui.section = "glossary";
+      }, "已创建栏目");
+    }
+
+    function deleteCategory() {
+      var id = ui.selectedCategoryId; if (!id) return;
+      var cat = categoryById(id); if (!cat) return;
+      openConfirm("删除栏目“" + cat.name + "”？", "栏目中的全部词条，以及选择中引用它们的结果，也会删除。", function () {
+        var entryIds = cat.entries.map(function (entry) { return entry.id; });
+        mutate(function () {
+          project.categories = project.categories.filter(function (item) { return item.id !== id; });
+          project.choices.forEach(function (choice) {
+            choice.effects.showCategories = choice.effects.showCategories.filter(function (item) { return item !== id; });
+            choice.effects.categoryText = choice.effects.categoryText.filter(function (item) { return item.categoryId !== id; });
+            choice.effects.showEntries = choice.effects.showEntries.filter(function (item) { return entryIds.indexOf(item) < 0; });
+            choice.effects.entryText = choice.effects.entryText.filter(function (item) { return entryIds.indexOf(item.entryId) < 0; });
+          });
+          ui.selectedCategoryId = project.categories[0] ? project.categories[0].id : null;
+          ui.selectedEntryId = null;
+        }, "栏目已删除");
+      });
+    }
+
+    function addEntry() {
+      var cat = categoryById(ui.selectedCategoryId); if (!cat) return;
+      var entry = { id: uid("entry"), title: "新词条", body: "在这里写下词条正文。", initial: false };
+      mutate(function () { cat.entries.push(entry); ui.selectedEntryId = entry.id; }, "已创建词条");
+    }
+
+    function moveEntry(direction) {
+      var id = ui.selectedEntryId;
+      var cat = id ? categoryForEntry(id) : null;
+      if (!cat) return;
+      var from = cat.entries.findIndex(function (entry) { return entry.id === id; });
+      var to = from + direction;
+      if (from < 0 || to < 0 || to >= cat.entries.length) return;
+      mutate(function () {
+        var item = cat.entries.splice(from, 1)[0];
+        cat.entries.splice(to, 0, item);
+      }, "已调整预设顺序");
+    }
+
+    function deleteEntry() {
+      var id = ui.selectedEntryId; if (!id) return;
+      var cat = categoryForEntry(id), entry = entryById(id); if (!cat || !entry) return;
+      openConfirm("删除词条“" + entry.title + "”？", "选择中引用这个词条的结果也会一并移除。", function () {
+        mutate(function () {
+          cat.entries = cat.entries.filter(function (item) { return item.id !== id; });
+          project.choices.forEach(function (choice) {
+            choice.effects.showEntries = choice.effects.showEntries.filter(function (item) { return item !== id; });
+            choice.effects.entryText = choice.effects.entryText.filter(function (item) { return item.entryId !== id; });
+          });
+          ui.selectedEntryId = cat.entries[0] ? cat.entries[0].id : null;
+        }, "词条已删除");
+      });
+    }
+
+    function resetTheme() {
+      var theme = defaultProject().theme;
+      mutate(function () { project.theme = clone(theme); }, "已恢复默认配色");
+    }
+
+    function undo() {
+      if (!canModifyProject()) { toast("当前项目为只读状态"); return; }
+      if (!undoStack.length) return;
+      redoStack.push(JSON.stringify(project));
+      project = normalizeProject(JSON.parse(undoStack.pop()));
+      saveProject(); render(); toast("已撤销");
+    }
+
+    function redo() {
+      if (!canModifyProject()) { toast("当前项目为只读状态"); return; }
+      if (!redoStack.length) return;
+      undoStack.push(JSON.stringify(project));
+      project = normalizeProject(JSON.parse(redoStack.pop()));
+      saveProject(); render(); toast("已重做");
+    }
+
+    function exportEditableHtml() {
+      downloadStandaloneHtml(false);
+    }
+
+    function exportReadOnlyPreview() {
+      downloadStandaloneHtml(true);
+    }
+
+    function downloadStandaloneHtml(readOnly) {
+      var copy = document.documentElement.cloneNode(true);
+      var copyApp = copy.querySelector("#app");
+      var copyModal = copy.querySelector("#modalRoot");
+      var copyToast = copy.querySelector("#toast");
+      var copyWarning = copy.querySelector("#storageWarning");
+      if (copyApp) copyApp.innerHTML = "";
+      if (copyModal) copyModal.innerHTML = "";
+      if (copyToast) {
+        copyToast.textContent = "";
+        copyToast.className = "toast";
+      }
+      if (copyWarning) copyWarning.className = "storage-warning";
+      copy.querySelectorAll("#clueEmbeddedProject").forEach(function (item) { item.remove(); });
+      copy.querySelectorAll("[data-cloud-resource]").forEach(function (item) { item.remove(); });
+      var copyCloudRoot = copy.querySelector("#cloudRoot");
+      if (copyCloudRoot) copyCloudRoot.remove();
+      copy.querySelector("#app") && copy.querySelector("#app").classList.remove("runtime-readonly");
+
+      var embedded = document.createElement("script");
+      embedded.id = "clueEmbeddedProject";
+      var projectJson = JSON.stringify(project)
+        .replace(/</g, "\\u003c")
+        .replace(/\u2028/g, "\\u2028")
+        .replace(/\u2029/g, "\\u2029");
+      var exportId = readOnly ? "" : uid("project");
+      embedded.textContent =
+        "window.__CLUE_BOARD_READ_ONLY__=" + (readOnly ? "true" : "false") + ";" +
+        "window.__CLUE_BOARD_EXPORT_ID__=" + JSON.stringify(exportId) + ";" +
+        "window.__CLUE_BOARD_PROJECT__=" + projectJson + ";";
+      copy.querySelector("head").appendChild(embedded);
+
+      var html = "<!doctype html>\n" + copy.outerHTML;
+      var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      var safeName = (project.name || "线索板").replace(/[\\/:*?"<>|]/g, "-");
+      a.download = safeName + (readOnly ? "-只读预览.html" : ".html");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 800);
+      toast(readOnly ? "只读预览已导出" : "可编辑HTML已导出");
+    }
+
+    function choosePreview(id) {
+      var moment = project.moments[preview.momentIndex];
+      var choice = choiceById(id);
+      if (!moment || !choice || preview.triggered[id]) return;
+      if (moment.mode === "multi") {
+        if (preview.multiSelected[id]) delete preview.multiSelected[id];
+        else preview.multiSelected[id] = true;
+        render();
+      } else {
+        finishMoment([choice]);
+      }
+    }
+
+    function confirmMulti() {
+      var selected = Object.keys(preview.multiSelected).map(choiceById).filter(Boolean);
+      if (!selected.length) { toast("请至少选择一项"); return; }
+      finishMoment(selected);
+    }
+
+    function playInformationReveal(selector, className) {
+      clearTimeout(interfaceRevealTimer);
+      var target = document.querySelector(selector);
+      if (!target) return;
+      target.classList.add(className);
+      interfaceRevealTimer = setTimeout(function () {
+        var currentTarget = document.querySelector(selector + "." + className);
+        if (currentTarget) currentTarget.classList.remove(className);
+      }, 650);
+    }
+
+    function pushPreviewHistory() {
+      previewHistory.push({
+        preview: clone(preview),
+        selectedCategoryId: ui.selectedCategoryId,
+        previewViewport: clone(ui.previewViewport)
+      });
+      if (previewHistory.length > 100) previewHistory.shift();
+    }
+
+    function restorePreviousPreview() {
+      if (!previewHistory.length) { toast("已经是第一步"); return; }
+      var previous = previewHistory.pop();
+      preview = previous.preview;
+      ui.selectedCategoryId = previous.selectedCategoryId;
+      ui.previewViewport = previous.previewViewport;
+      render();
+      if (preview.choiceOpen) playInformationReveal(".choice-overlay", "choice-interface-reveal");
+      else playInformationReveal(".preview-layout", "interface-reveal");
+    }
+
+    function finishMoment(choices) {
+      pushPreviewHistory();
+      preview.acquisitionCounter += 1;
+      choices.forEach(function (choice) {
+        preview.triggered[choice.id] = true;
+        applyChoice(choice, preview.acquisitionCounter);
+      });
+      preview.momentIndex += 1;
+      preview.choiceOpen = false;
+      preview.multiSelected = {};
+      preview.view = "glossary";
+      fitPreview();
+      render();
+      playInformationReveal(".preview-layout", "interface-reveal");
+    }
+
+    function revealPreviewCategory(id, acquiredAt) {
+      var wasVisible = !!preview.visibleCategories[id];
+      preview.visibleCategories[id] = true;
+      if (wasVisible) return false;
+      var cat = categoryById(id);
+      if (!cat) return false;
+      cat.entries.forEach(function (entry) {
+        if (preview.visibleEntries[entry.id] && preview.entryAcquiredAt[entry.id] == null) {
+          preview.entryAcquiredAt[entry.id] = acquiredAt;
+        }
+      });
+      preview.categoryHighlights[id] = true;
+      return true;
+    }
+
+    function applyChoice(choice, acquiredAt) {
+      choice.effects.showNodes.forEach(function (id) {
+        if (!nodeById(id) || preview.visibleNodes[id]) return;
+        preview.visibleNodes[id] = true; preview.highlights[id] = true;
+        preview.viewUpdates.board = true;
+      });
+      choice.effects.nodeText.forEach(function (change) {
+        var node = nodeById(change.nodeId); if (!node) return;
+        var currentText = preview.nodeText[change.nodeId] != null ? preview.nodeText[change.nodeId] : node.text;
+        preview.nodeText[change.nodeId] = change.text;
+        if (currentText !== change.text && preview.visibleNodes[change.nodeId]) {
+          preview.highlights[change.nodeId] = true;
+          preview.viewUpdates.board = true;
+        }
+      });
+      choice.effects.showCategories.forEach(function (id) {
+        if (revealPreviewCategory(id, acquiredAt)) preview.viewUpdates.glossary = true;
+      });
+      choice.effects.categoryText.forEach(function (change) {
+        var category = categoryById(change.categoryId); if (!category) return;
+        var categoryChanged = revealPreviewCategory(change.categoryId, acquiredAt);
+        var currentText = preview.categoryText[change.categoryId] != null ? preview.categoryText[change.categoryId] : category.name;
+        var textChanged = currentText !== change.text;
+        preview.categoryText[change.categoryId] = change.text;
+        if (categoryChanged || textChanged) {
+          preview.categoryHighlights[change.categoryId] = true;
+          preview.viewUpdates.glossary = true;
+        }
+      });
+      choice.effects.showEntries.forEach(function (id) {
+        var entry = entryById(id); if (!entry) return;
+        var cat = categoryForEntry(id);
+        var categoryChanged = cat ? revealPreviewCategory(cat.id, acquiredAt) : false;
+        var entryChanged = !preview.visibleEntries[id];
+        if (entryChanged) preview.entryAcquiredAt[id] = acquiredAt;
+        preview.visibleEntries[id] = true;
+        if (categoryChanged || entryChanged) {
+          preview.entryHighlights[id] = true;
+          preview.viewUpdates.glossary = true;
+        }
+      });
+      choice.effects.entryText.forEach(function (change) {
+        var entry = entryById(change.entryId); if (!entry) return;
+        var cat = categoryForEntry(change.entryId);
+        var categoryChanged = cat ? revealPreviewCategory(cat.id, acquiredAt) : false;
+        var entryChanged = !preview.visibleEntries[change.entryId];
+        var currentText = preview.entryText[change.entryId] != null ? preview.entryText[change.entryId] : entry.body;
+        var textChanged = currentText !== change.text;
+        if (entryChanged) preview.entryAcquiredAt[change.entryId] = acquiredAt;
+        preview.entryText[change.entryId] = change.text;
+        preview.visibleEntries[change.entryId] = true;
+        if (categoryChanged || entryChanged || textChanged) {
+          preview.entryHighlights[change.entryId] = true;
+          preview.viewUpdates.glossary = true;
+        }
+      });
+    }
+
+    function fitEditor() {
+      var shell = document.getElementById("editorCanvas");
+      if (!shell) return;
+      ui.viewport = fittedViewport(shell.getBoundingClientRect(), project.nodes);
+    }
+
+    function fitPreview() {
+      var visible = project.nodes.filter(function (node) { return preview.visibleNodes[node.id]; });
+      var rect = { width: window.innerWidth, height: window.innerHeight - 152 };
+      ui.previewViewport = fittedViewport(rect, visible);
+    }
+
+    function fittedViewport(rect, nodes) {
+      if (!nodes.length) return { x: 60, y: 60, scale: 1 };
+      var minX = Math.min.apply(null, nodes.map(function (n) { return n.x; }));
+      var minY = Math.min.apply(null, nodes.map(function (n) { return n.y; }));
+      var maxX = Math.max.apply(null, nodes.map(function (n) { return n.x + n.w; }));
+      var maxY = Math.max.apply(null, nodes.map(function (n) { return n.y + n.h; }));
+      var width = maxX - minX + 160, height = maxY - minY + 160;
+      var scale = Math.min(1.2, Math.max(.28, Math.min(rect.width / width, rect.height / height)));
+      return {
+        x: (rect.width - (maxX - minX) * scale) / 2 - minX * scale,
+        y: (rect.height - (maxY - minY) * scale) / 2 - minY * scale,
+        scale: scale
+      };
+    }
+
+    function handlePointerDown(event) {
+      var port = event.target.closest(".port");
+      var resize = event.target.closest(".resize-handle");
+      var card = event.target.closest(".node-card");
+      var canvas = event.target.closest(".canvas-shell, .preview-board");
+      if (ui.mode === "preview" && card && preview.highlights[card.dataset.nodeId]) {
+        event.stopPropagation();
+        return;
+      }
+      if (ui.mode === "edit" && canModifyProject() && port && card) {
+        event.preventDefault();
+        var rect = port.getBoundingClientRect();
+        gesture = { type: "connect", from: card.dataset.nodeId, startX: rect.left + rect.width / 2, startY: rect.top + rect.height / 2 };
+        var ghost = document.getElementById("connectionGhost");
+        if (ghost) ghost.classList.remove("hidden");
+        updateGhost(event.clientX, event.clientY);
+        return;
+      }
+      if (ui.mode === "edit" && canModifyProject() && resize && card) {
+        event.preventDefault(); checkpoint();
+        var rn = nodeById(card.dataset.nodeId);
+        gesture = { type: "resize", node: rn, startX: event.clientX, startY: event.clientY, w: rn.w, h: rn.h, card: card };
+        return;
+      }
+      if (ui.mode === "edit" && canModifyProject() && card) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        var node = nodeById(card.dataset.nodeId);
+        if (ui.selectedNodeId !== node.id) {
+          ui.selectedNodeId = node.id; ui.selectedEdgeId = null;
+          document.querySelectorAll(".node-card.selected").forEach(function (el) { el.classList.remove("selected"); });
+          card.classList.add("selected");
+        }
+        checkpoint();
+        gesture = { type: "drag-node", node: node, startX: event.clientX, startY: event.clientY, x: node.x, y: node.y, card: card };
+        return;
+      }
+      if (canvas) {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        var viewport = ui.mode === "preview" ? ui.previewViewport : ui.viewport;
+        canvas.classList.add("panning");
+        gesture = { type: "pan", canvas: canvas, preview: ui.mode === "preview", startX: event.clientX, startY: event.clientY, x: viewport.x, y: viewport.y };
+      }
+    }
+
+    function handlePointerMove(event) {
+      if (!gesture) return;
+      if (gesture.type === "connect") { updateGhost(event.clientX, event.clientY); return; }
+      if (gesture.type === "drag-node") {
+        var dx = (event.clientX - gesture.startX) / ui.viewport.scale;
+        var dy = (event.clientY - gesture.startY) / ui.viewport.scale;
+        gesture.node.x = gesture.x + dx;
+        gesture.node.y = gesture.y + dy;
+        gesture.card.style.left = gesture.node.x + "px";
+        gesture.card.style.top = gesture.node.y + "px";
+        updateEditorEdges();
+        return;
+      }
+      if (gesture.type === "resize") {
+        var dw = (event.clientX - gesture.startX) / ui.viewport.scale;
+        var dh = (event.clientY - gesture.startY) / ui.viewport.scale;
+        gesture.node.w = Math.max(120, gesture.w + dw);
+        gesture.node.h = Math.max(68, gesture.h + dh);
+        gesture.card.style.width = gesture.node.w + "px";
+        gesture.card.style.height = gesture.node.h + "px";
+        updateEditorEdges();
+        return;
+      }
+      if (gesture.type === "pan") {
+        var viewport = gesture.preview ? ui.previewViewport : ui.viewport;
+        viewport.x = gesture.x + event.clientX - gesture.startX;
+        viewport.y = gesture.y + event.clientY - gesture.startY;
+        var scene = document.getElementById(gesture.preview ? "previewScene" : "editorScene");
+        if (scene) scene.style.transform = "translate(" + viewport.x + "px," + viewport.y + "px) scale(" + viewport.scale + ")";
+        updateCanvasGrid(gesture.canvas, viewport);
+      }
+    }
+
+    function handlePointerUp(event) {
+      if (!gesture) return;
+      if (gesture.type === "connect") {
+        var ghost = document.getElementById("connectionGhost");
+        if (ghost) ghost.classList.add("hidden");
+        var hit = document.elementFromPoint(event.clientX, event.clientY);
+        var target = hit && hit.closest ? hit.closest(".node-card") : null;
+        var from = gesture.from;
+        gesture = null;
+        if (target && target.dataset.nodeId !== from) {
+          var to = target.dataset.nodeId;
+          var exists = project.edges.some(function (edge) { return edge.from === from && edge.to === to; });
+          if (!exists) {
+            var edge = { id: uid("e"), from: from, to: to, arrow: false, color: "", curve: 0 };
+            mutate(function () { project.edges.push(edge); ui.selectedEdgeId = edge.id; ui.selectedNodeId = null; }, "已建立连线");
+          } else toast("这两个节点已经相连");
+        }
+        return;
+      }
+      if (gesture.canvas) gesture.canvas.classList.remove("panning");
+      if (gesture.type === "drag-node" || gesture.type === "resize") {
+        saveProject(); render();
+      }
+      gesture = null;
+    }
+
+    function updateGhost(x, y) {
+      var path = document.getElementById("connectionGhostPath");
+      if (path && gesture) {
+        var mx = (gesture.startX + x) / 2;
+        path.setAttribute("d", "M " + gesture.startX + " " + gesture.startY + " Q " + mx + " " + gesture.startY + " " + x + " " + y);
+      }
+    }
+
+    function updateEditorEdges() {
+      var scene = document.getElementById("editorScene");
+      if (!scene) return;
+      var old = scene.querySelector(".edge-layer");
+      if (!old) return;
+      var visible = project.edges.map(function (edge) { return edgeSvg(edge, false); }).join("");
+      old.innerHTML = visible;
+    }
+
+    function handleDoubleClick(event) {
+      if (ui.mode !== "edit") return;
+      var card = event.target.closest(".node-card");
+      if (card) {
+        ui.selectedNodeId = card.dataset.nodeId; ui.selectedEdgeId = null; ui.section = "board"; render();
+        if (!canModifyProject()) return;
+        setTimeout(function () {
+          var area = document.querySelector('textarea[data-field="node-text"]');
+          if (area) { area.focus(); area.select(); }
+        }, 0);
+        return;
+      }
+      var canvas = event.target.closest("#editorCanvas");
+      if (canvas && canModifyProject()) {
+        var rect = canvas.getBoundingClientRect();
+        addNode({
+          x: (event.clientX - rect.left - ui.viewport.x) / ui.viewport.scale - 115,
+          y: (event.clientY - rect.top - ui.viewport.y) / ui.viewport.scale - 52
+        });
+      }
+    }
+
+    function handleWheel(event) {
+      var canvas = event.target.closest("#editorCanvas, #previewCanvas");
+      if (!canvas) return;
+      event.preventDefault();
+      var isPreview = canvas.id === "previewCanvas";
+      var viewport = isPreview ? ui.previewViewport : ui.viewport;
+      var rect = canvas.getBoundingClientRect();
+      var px = event.clientX - rect.left, py = event.clientY - rect.top;
+      var sceneX = (px - viewport.x) / viewport.scale;
+      var sceneY = (py - viewport.y) / viewport.scale;
+      var nextScale = Math.max(.25, Math.min(1.8, viewport.scale * (event.deltaY > 0 ? .9 : 1.1)));
+      viewport.x = px - sceneX * nextScale;
+      viewport.y = py - sceneY * nextScale;
+      viewport.scale = nextScale;
+      var scene = document.getElementById(isPreview ? "previewScene" : "editorScene");
+      if (scene) scene.style.transform = "translate(" + viewport.x + "px," + viewport.y + "px) scale(" + viewport.scale + ")";
+      updateCanvasGrid(canvas, viewport);
+      var readout = document.querySelector(".zoom-readout");
+      if (readout && !isPreview) readout.textContent = Math.round(viewport.scale * 100) + "%";
+    }
+
+    function handleDragStart(event) {
+      if (!canModifyProject()) { event.preventDefault(); return; }
+      var entryItem = event.target.closest("[data-entry-drag]");
+      if (entryItem) {
+        draggedEntryId = entryItem.dataset.id;
+        entryItem.classList.add("dragging");
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+        return;
+      }
+      var card = event.target.closest(".moment-card");
+      if (!card) return;
+      draggedMomentId = card.dataset.id;
+      card.classList.add("dragging");
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+    }
+
+    function handleDragOver(event) {
+      if (event.target.closest(".moment-card, [data-entry-drag]")) event.preventDefault();
+    }
+
+    function handleDrop(event) {
+      if (!canModifyProject()) return;
+      var entryTarget = event.target.closest("[data-entry-drag]");
+      if (entryTarget && draggedEntryId && entryTarget.dataset.id !== draggedEntryId) {
+        var sourceCat = categoryForEntry(draggedEntryId);
+        var targetCat = categoryForEntry(entryTarget.dataset.id);
+        if (sourceCat && targetCat && sourceCat.id === targetCat.id) {
+          event.preventDefault();
+          var draggedId = draggedEntryId;
+          var targetEntryId = entryTarget.dataset.id;
+          mutate(function () {
+            var fromEntry = sourceCat.entries.findIndex(function (entry) { return entry.id === draggedId; });
+            var toEntry = sourceCat.entries.findIndex(function (entry) { return entry.id === targetEntryId; });
+            var movedEntry = sourceCat.entries.splice(fromEntry, 1)[0];
+            sourceCat.entries.splice(toEntry, 0, movedEntry);
+          }, "已调整预设顺序");
+        }
+        draggedEntryId = null;
+        return;
+      }
+      var target = event.target.closest(".moment-card");
+      if (!target || !draggedMomentId || target.dataset.id === draggedMomentId) return;
+      event.preventDefault();
+      var targetId = target.dataset.id;
+      mutate(function () {
+        var from = project.moments.findIndex(function (m) { return m.id === draggedMomentId; });
+        var to = project.moments.findIndex(function (m) { return m.id === targetId; });
+        var item = project.moments.splice(from, 1)[0];
+        project.moments.splice(to, 0, item);
+      }, "已调整时间顺序");
+      draggedMomentId = null;
+    }
+
+    function handleDragEnd(event) {
+      var item = event.target.closest(".moment-card, [data-entry-drag]");
+      if (item) item.classList.remove("dragging");
+      draggedMomentId = null;
+      draggedEntryId = null;
+    }
+
+    function openConfirm(title, body, action) {
+      pendingModalAction = action;
+      modalRoot.innerHTML = '<div class="modal-backdrop"><div class="modal"><h2>' + esc(title) + '</h2><p>' +
+        esc(body) + '</p><div class="modal-actions"><button class="ghost-btn" data-action="modal-cancel">取消</button>' +
+        '<button class="solid-btn" data-action="modal-confirm">确认</button></div></div></div>';
+    }
+
+    function closeModal() {
+      modalRoot.innerHTML = "";
+      pendingModalAction = null;
+    }
+
+    function showHelp() {
+      modalRoot.innerHTML = '<div class="modal-backdrop"><div class="modal"><h2>快速上手</h2>' +
+        '<p>① 双击画布建立节点；从节点边缘圆点拖向另一节点建立连线。<br>' +
+        '② 在“选择”中创建选择时刻与选择文段，并勾选它能显示或修改的内容。<br>' +
+        '③ 所有节点、栏目和词条都必须在“选择”中设置解锁关系，预览开始时不会自动显示。<br>' +
+        '④ 点击顶部“开始预览”，检查完整展开过程。<br><br>' +
+        '修改会自动保存在当前浏览器。“导出HTML”会把当前项目直接嵌入新的可编辑HTML；“导出只读预览”生成只能观看的HTML。</p>' +
+        '<div class="modal-actions"><button class="solid-btn" data-action="modal-cancel">知道了</button></div></div></div>';
+    }
+
+    function handleKeydown(event) {
+      var tag = document.activeElement && document.activeElement.tagName;
+      var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+        event.preventDefault(); if (event.shiftKey) redo(); else undo(); return;
+      }
+      if (!typing && event.key === "Delete" && ui.mode === "edit" && ui.section === "board" && canModifyProject()) {
+        if (ui.selectedNodeId) deleteNode(); else if (ui.selectedEdgeId) deleteEdge();
+      }
+      if (event.key === "Escape" && preview.choiceOpen && previewHistory.length) {
+        restorePreviousPreview();
+      }
+    }
+
+    function resetProjectSelection() {
+      ui.selectedNodeId = project.nodes[0] ? project.nodes[0].id : null;
+      ui.selectedEdgeId = null;
+      ui.selectedMomentId = project.moments[0] ? project.moments[0].id : null;
+      ui.selectedChoiceId = project.choices[0] ? project.choices[0].id : null;
+      ui.selectedCategoryId = project.categories[0] ? project.categories[0].id : null;
+      ui.selectedEntryId = project.categories[0] && project.categories[0].entries[0] ? project.categories[0].entries[0].id : null;
+    }
+
+    function openRuntimeProject(documentData, options) {
+      var opts = options || {};
+      project = normalizeProject(clone(documentData || defaultProject()));
+      runtimeCloudProject = !!opts.cloud;
+      runtimeReadOnly = !!opts.readOnly;
+      runtimeSaveState = opts.saveState || (runtimeCloudProject ? "已同步" : "");
+      undoStack = [];
+      redoStack = [];
+      ui.mode = opts.startMode === "preview" ? "preview" : "edit";
+      ui.section = "board";
+      resetProjectSelection();
+      preview = makePreviewState();
+      previewHistory = [];
+      render();
+      if (ui.mode === "edit") { fitEditor(); render(); }
+      else { fitPreview(); render(); }
+    }
+
+    function blankProject() {
+      var next = defaultProject();
+      next.name = "未命名线索板";
+      next.nodes = [];
+      next.edges = [];
+      next.categories = [];
+      next.choices = [];
+      next.moments = [];
+      next.glossarySortMode = "preset";
+      return next;
+    }
+
+    window.ClueBoardApp = {
+      version: 2,
+      getProject: function () { return clone(project); },
+      getEmbeddedProject: function () { return clone(EMBEDDED_PROJECT || project); },
+      createBlankProject: function () { return clone(blankProject()); },
+      openProject: openRuntimeProject,
+      setReadOnly: function (value) { runtimeReadOnly = !!value; render(); },
+      setCloudAdapter: function (adapter) { cloudAdapter = adapter || null; render(); },
+      setSaveState: function (value) {
+        runtimeSaveState = value || "";
+        var state = document.getElementById("saveState");
+        if (state) state.textContent = saveStateText();
+      },
+      isReadOnly: function () { return runtimeReadOnly; },
+      isCloudProject: function () { return runtimeCloudProject; },
+      exportEditable: exportEditableHtml,
+      exportReadOnly: exportReadOnlyPreview,
+      toast: toast,
+      render: render
+    };
+
+    app.addEventListener("click", handleClick);
+    app.addEventListener("change", handleChange);
+    app.addEventListener("input", handleInput);
+    app.addEventListener("pointerdown", handlePointerDown);
+    app.addEventListener("dblclick", handleDoubleClick);
+    app.addEventListener("wheel", handleWheel, { passive: false });
+    app.addEventListener("dragstart", handleDragStart);
+    app.addEventListener("dragover", handleDragOver);
+    app.addEventListener("drop", handleDrop);
+    app.addEventListener("dragend", handleDragEnd);
+    modalRoot.addEventListener("click", handleClick);
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("keydown", handleKeydown);
+    window.addEventListener("resize", function () { if (ui.mode === "preview") fitPreview(); render(); });
+
+    render();
+  }());
+  </script>
+
+  <script src="config.js" data-cloud-resource></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" data-cloud-resource></script>
+  <script src="cloud.js" data-cloud-resource></script>
+
+</body></html>

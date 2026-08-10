@@ -1,0 +1,4 @@
+project_id = "clue-board-online"
+
+[functions.notify-access-request]
+verify_jwt = true
